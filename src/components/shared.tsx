@@ -1,4 +1,5 @@
 // @ts-nocheck
+import type { ReactNode } from 'react';
 // ============================================================================
 // FILE STRUCTURE:
 // ├── Loading Spinner Component
@@ -21,7 +22,7 @@ import { getDynamicTarget, METRIC_CONFIG } from '../features/dashboard/config';
 // buttons (Analysis / Apprentice / Correlation / DOW tabs) plus the Action
 // Plan modal's copy button. None of the originals handled clipboard failure,
 // so a denied permission was silent — this version surfaces an error state.
-export const CopyReportButton = ({ text, label = 'Copy', className = 'cso-btn cso-btn-line' }) => {
+export const CopyReportButton = ({ text, label = 'Copy', className = 'cso-btn cso-btn-line' }: { text: unknown; label?: ReactNode; className?: string }) => {
   // 'idle' | 'copied' | 'error'
   const [copyState, setCopyState] = useState('idle');
   const resetTimerRef = useRef(null);
@@ -183,9 +184,9 @@ export const SubMetricCard = ({ label, val, metricKey, agentCount, decimals = 2,
   }
 
   return (
-    <div className="flex flex-col items-center bg-white p-3 px-2 rounded-lg border border-slate-300 shadow-sm transition-transform duration-300 hover:-translate-y-1 hover:shadow-md cursor-default">
-      <div className="text-xs text-slate-500 font-bold uppercase whitespace-nowrap mb-1">{label}</div>
-      <div className="text-xl font-extrabold" style={{ color }}>{displayVal === '-' ? '-' : `${prefix}${displayVal}${suffix}`}</div>
+    <div className={`sub-metric-card${isMissing ? '' : color === '#10B981' ? ' is-good' : color === '#dc2626' ? ' is-bad' : ''}`}>
+      <small>{label}</small>
+      <b style={{ color }}>{displayVal === '-' ? '-' : `${prefix}${displayVal}${suffix}`}</b>
     </div>
   );
 };
@@ -245,7 +246,7 @@ const LIST_ITEM_CLICKABLE = 'cursor-pointer hover:bg-slate-50 transition-colors 
 const TABLE_CELL_BASE = 'p-3 border-b border-slate-200 text-center font-bold';
 const TABLE_CELL_CLICKABLE = 'cursor-pointer hover:bg-slate-100 transition-colors';
 
-export const ParetoColumn = ({ title, data, colorObj, valKey, labelFn, onItemClick }) => {
+export const ParetoColumn = ({ title, data, colorObj, valKey, labelFn, onItemClick, showSup = true }: { title: string; data: any[]; colorObj: { light: string; dark: string }; valKey: string; labelFn: (item: any) => any; onItemClick?: (item: any) => void; showSup?: boolean }) => {
   // Bars show the value the column is ranked by (valKey, found in item.data), scaled to the
   // biggest one in this column, so the longest bar is always full. The number printed next
   // to the bar is labelFn's text, which is not always the ranking value (e.g. a rate).
@@ -267,7 +268,7 @@ export const ParetoColumn = ({ title, data, colorObj, valKey, labelFn, onItemCli
               >
                 <div className="pareto-name">
                   <strong>{item.agent.name}</strong>
-                  <small>Sup: {item.agent.supervisor}</small>
+                  {showSup && <small>Sup: {item.agent.supervisor}</small>}
                 </div>
                 <span className="pareto-bar" aria-hidden="true"><i style={{ width: `${width}%` }} /></span>
                 <span className="pareto-value">{labelFn(item)}</span>
