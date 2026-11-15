@@ -5,6 +5,9 @@
 // applyBatchImport is correct and generic. See docs/suggestions.md §"STANDING
 // RULE" and the top-of-file banner in importPolicy.ts for the full checklist.
 
+// ============================================================================
+// IMPORTS
+// ============================================================================
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CHART_COLORS,
@@ -28,13 +31,8 @@ import {
 import type { SheetTable, SheetGranularity, ImportResult, SkippedSheetInfo } from './import/types';
 
 // ============================================================================
-// FILE STRUCTURE:
-// ├── Dashboard Context & Hook
-// ├── Dashboard Data Management Hook
-// ├── AI Network & Resilience Helpers
-// └── AI Assistant Tools Hook
+// DASHBOARD CONTEXT & IMPORT HELPERS
 // ============================================================================
-
 const CONTEXT_ONLY_HEADER_PATTERN = /(?:^|[_\s-])(location|department|dept|skill\s*group|skillgroup|track|tracking|intent|intent\s*description|description|category|categorical|queue|team|region|site|supervisor|manager|recovery|hour|geographic|scorecard|id|key)(?:$|[_\s-])|key$|id$/i;
 
 const isContextOnlyMapping = (diagnostic) =>
@@ -47,7 +45,10 @@ const isContextOnlyMapping = (diagnostic) =>
 export const DashboardContext = createContext<any>(null);
 export const useDashboard = () => useContext(DashboardContext);
 
-// ─── Dashboard Data Management Hook ──────────────────────────────────────
+// ============================================================================
+// DASHBOARD STATE & DATA HOOK
+// ============================================================================
+// Composes state, persistence, import, upload, and timeframe hooks into the dashboard bundle.
 export const useDashboardData = (onDataReset = null, accountName = '', onImportColumnsScan = null, onAccountDetected = null, onRequestAccountSelection = null) => {
   const persistedState = useMemo(() => readPersistedDashboardState(), []);
 
@@ -186,11 +187,14 @@ export const useDashboardData = (onDataReset = null, accountName = '', onImportC
   ]);
 };
 
-// ─── AI Network & Resilience Helpers ──────────────────────────────────────
+// ============================================================================
+// AI NETWORK & RESILIENCE HELPERS
+// ============================================================================
 const _aiControllers = new Map();
 
 const delayForRetry = (attempt) => new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
 
+// Retries transient failures and bounds each network attempt with a timeout.
 const fetchWithRetry = async (url, options, retries = 2, timeoutMs = 30000) => {
   // Second lock: the only network call in the app refuses to run while AI is frozen.
   if (!AI_ENABLED) throw new Error('AI is switched off (under construction)');
@@ -278,7 +282,9 @@ export const executeAiAction = async (context, systemPrompt, setStatusFn, setLoa
   }
 };
 
-// ─── AI Assistant Tools Hook ──────────────────────────────────────
+// ============================================================================
+// AI INITIAL STATE & CONTEXT BUILDERS
+// ============================================================================
 export const AI_INITIAL = {
   report: null,
   loading: false,
@@ -321,6 +327,10 @@ const buildDashboardContext = (vars) => JSON.stringify({
   supervisors: vars.supervisors,
 }, null, 1);
 
+// ============================================================================
+// AI STATE & REPORT ACTIONS
+// ============================================================================
+// Owns report state and exposes stable actions for the dashboard's AI surfaces.
 export const useAiTools = ({
   agents,
   supervisors,
@@ -385,6 +395,9 @@ export const useAiTools = ({
     setAskAiResponse(null);
   }, []);
 
+  // --------------------------------------------------------------------------
+  // REPORT GENERATION CALLBACKS
+  // --------------------------------------------------------------------------
   // Floor Analysis tab → Unified Strategy Report (whole floor view).
   const generateTeamReport = useCallback(() => {
     const v = varsRef.current;
@@ -434,6 +447,9 @@ export const useAiTools = ({
     executeAiAction(context, systemPrompt, setDowReport, setLoadingDow, 'Unable to generate day-of-week report.');
   }, []);
 
+  // --------------------------------------------------------------------------
+  // ASK-AI SUBMISSION
+  // --------------------------------------------------------------------------
   // Mirror the query into a ref so handleAskAiSubmit stays referentially stable.
   const askAiQueryRef = useRef('');
   useEffect(() => { askAiQueryRef.current = askAiQuery; }, [askAiQuery]);
@@ -451,6 +467,10 @@ export const useAiTools = ({
     executeAiAction(context, systemPrompt, setAskAiResponse, setAskAiLoading, 'Unable to answer right now. Please try again.');
   }, []);
 
+  // --------------------------------------------------------------------------
+  // MEMOIZED HOOK EXPORT
+  // --------------------------------------------------------------------------
+  // Expose state and stable handlers as one memoized context bundle.
   // S3 — memoized return: the 15 report/loading/query state values plus
   // resetAiStates and the six generate* callbacks (all useCallback([]) reading
   // varsRef, so stable by construction). The object identity now only changes
