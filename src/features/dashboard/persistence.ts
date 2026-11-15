@@ -151,7 +151,6 @@ export interface DashboardPersistenceState {
   setHistoricalData: (value: any) => void;
   setHasUploadedData: (value: any) => void;
   setBatchImportSummary: (value: any) => void;
-  setImportPreview: (value: any) => void;
   setMappingReview: (value: any) => void;
   setPendingAutomaticImport: (value: any) => void;
   setPendingAutomaticFiles: (value: any) => void;
@@ -173,7 +172,7 @@ export const useDashboardPersistence = (
     agents, supervisors, oamName, historicalData, hasUploadedData,
     activeTimeframe, selectedWeek, selectedDate, selectedDow, selectedMonth, selectedMonthChosen,
     setAgents, setSupervisors, setHistoricalData, setHasUploadedData, setBatchImportSummary,
-    setImportPreview, setMappingReview, setPendingAutomaticImport, setPendingAutomaticFiles,
+    setMappingReview, setPendingAutomaticImport, setPendingAutomaticFiles,
     setUploadStatus, setActiveTimeframe, setSelectedWeek, setSelectedDate, setSelectedDow,
     setSelectedMonthRaw, setSelectedMonthChosen,
     importAbortControllerRef,
@@ -187,7 +186,6 @@ export const useDashboardPersistence = (
     setHistoricalData({});
     setHasUploadedData(false);
     setBatchImportSummary(null);
-    setImportPreview(null);
     setMappingReview([]);
     setPendingAutomaticImport(null);
     setPendingAutomaticFiles([]);
@@ -210,7 +208,7 @@ export const useDashboardPersistence = (
     onDataReset,
     importAbortControllerRef,
     setAgents, setSupervisors, setHistoricalData, setHasUploadedData,
-    setBatchImportSummary, setImportPreview, setMappingReview,
+    setBatchImportSummary, setMappingReview,
     setPendingAutomaticImport, setPendingAutomaticFiles, setUploadStatus,
     setActiveTimeframe, setSelectedWeek, setSelectedDate, setSelectedDow,
     setSelectedMonthRaw, setSelectedMonthChosen,

@@ -50,7 +50,6 @@ export const useDashboardDataState = (persistedState: any, accountName: string, 
   const [hasUploadedData, setHasUploadedData] = useState(() => !!persistedState?.hasUploadedData);
   const [uploadStatus, setUploadStatus] = useState<any>(null);
   const [batchImportSummary, setBatchImportSummary] = useState<any>(null);
-  const [importPreview, setImportPreview] = useState<any>(null);
   const [mappingReview, setMappingReview] = useState<MappingDiagnostic[]>([]);
   const [pendingAutomaticImport, setPendingAutomaticImport] = useState<any>(null);
   const [pendingAutomaticFiles, setPendingAutomaticFiles] = useState<File[]>([]);
@@ -78,22 +77,6 @@ export const useDashboardDataState = (persistedState: any, accountName: string, 
 
   const loadedMonths = useMemo(() => collectLoadedMonths(historicalData), [historicalData]);
 
-  // Thin import-preview wrappers — live here (not in hooks.ts) so the setter
-  // they wrap stays traceable to its useState call and the deps lint stays
-  // honest about them being stable.
-  const openImportPreview = useCallback((config: any) => {
-    setImportPreview({
-      isOpen: true,
-      fileName: config.fileName,
-      sheets: config.sheets,
-      skippedSheets: config.skippedSheets || [],
-    });
-  }, []);
-
-  const closeImportPreview = useCallback(() => {
-    setImportPreview(null);
-  }, []);
-
   const setRateMergeStyle = useCallback((style: any) => {
     setRateMergeStyleState(style);
     saveRateMergeStyle(accountName, style);
@@ -120,13 +103,11 @@ export const useDashboardDataState = (persistedState: any, accountName: string, 
     hasUploadedData, setHasUploadedData,
     uploadStatus, setUploadStatus, scheduleStatusClear,
     batchImportSummary, setBatchImportSummary,
-    importPreview, setImportPreview,
     mappingReview, setMappingReview,
     pendingAutomaticImport, setPendingAutomaticImport,
     pendingAutomaticFiles, setPendingAutomaticFiles,
     awaitingAccountChoice, setAwaitingAccountChoice,
     rateMergeStyle, setRateMergeStyleState, setRateMergeStyle,
-    openImportPreview, closeImportPreview,
     importAbortControllerRef,
     onImportColumnsScanRef,
     loadedMonths,
@@ -136,7 +117,7 @@ export const useDashboardDataState = (persistedState: any, accountName: string, 
     activeTimeframe, selectedWeek, selectedDate, selectedDow,
     selectedMonth, selectedMonthChosen,
     agents, supervisors, oamName, historicalData, hasUploadedData,
-    uploadStatus, batchImportSummary, importPreview, mappingReview,
+    uploadStatus, batchImportSummary, mappingReview,
     pendingAutomaticImport, pendingAutomaticFiles, awaitingAccountChoice, rateMergeStyle,
     loadedMonths,
   ]);

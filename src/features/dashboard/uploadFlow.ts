@@ -1,28 +1,22 @@
 // uploadFlow.ts — S1(c) of the `useDashboardData` split (old recommendations.md at commit d34eb57).
-// Move-only extraction from hooks.ts: the multi-file batch parser
-// (handleMultipleFiles), the automatic-import pipeline (handleAutomaticImport,
-// continueAutomaticImport, handleAutomaticFileUpload) and the single-file
-// upload/drop entry points (handleFileUpload, handleFileDrop). Type-only `any`
-// annotations match the S1(a)/S1(b)/S1(e) precedent (see ./state.ts).
+// Move-only extraction from hooks.ts: the automatic-import pipeline
+// (handleAutomaticImport, continueAutomaticImport, resumePendingImport,
+// handleAutomaticFileUpload). The old manual-preview entry points
+// (handleMultipleFiles, handleFileUpload, handleFileDrop, routeSingleFile) were
+// deleted 2026-11-15 with the old import wizard (code at commit bc9542e).
+// Type-only `any` annotations match the S1(a)/S1(b)/S1(e) precedent (see ./state.ts).
 // ⚠️ STANDING RULE — DO NOT FIX MAPPING BUGS IN THIS FILE. Mapping/alias fixes
 // belong in importPolicy.ts (FIELD_ALIASES), nowhere else.
 //
-// S1(c)/S1(d) cycle break: processFile (still in hooks.ts) used to early-out
-// into handleAutomaticImport when an account profile exists, which would make
-// this module and the future batchImport module import each other. That early
-// out now lives in routeSingleFile below, and useUploadFlow receives the
-// (d)-batch callbacks (applyBatchImport, processFile) as parameters from the
-// hooks.ts orchestrator — neither extracted module ever imports the other.
+// S1(c)/S1(d) cycle break: useUploadFlow receives the batch callback
+// (applyBatchImport) as a parameter from the hooks.ts orchestrator — neither
+// extracted module ever imports the other.
 
 import { useCallback, useEffect, useRef } from 'react';
 import { applyAccountProfile, DEFAULT_ACCOUNT_PROFILE } from './config';
 import { getResolveWindowField, RESOLVE_WINDOW_FIELDS } from './import/importPolicy';
 // S5: de-barrelled — direct module paths replace the ./import barrel.
-import { convertWorkbookToSheetsViaWorker } from './import/workbookLoader';
-import { parseCsvFileText } from './import/csvParser';
 import { runImportService } from './import/importService';
-import { selectSheetsWithDetails } from './import/sheetSelector';
-import { detectFileType } from './import/fileTypeDetector';
 import { detectAccountWithAliases } from './import/accountDetector';
 import { listAccountNames, loadAccountProfile, saveAccountProfile } from '../accountSetup/account-profile-storage';
 
@@ -182,10 +176,8 @@ const saveCustomerExperienceChoice = (accountName: any, diagnostics: any, mappin
   applyAccountProfile(profile);
 };
 
-const MULTI_FILE_CONCURRENCY = 4;
-
 // ─── Upload Flow Hook ──────────────────────────────────────────────────────
-// Everything the six callbacks need arrives as one object passed by
+// Everything the callbacks need arrives as one object passed by
 // useDashboardData (state setters/refs from ./state, plus the S1(d)-batch
 // callbacks that still live in hooks.ts until useBatchImport lands). Passing
 // the (d) callbacks in — instead of importing them — is what keeps this module
@@ -201,7 +193,6 @@ export interface UploadFlowDeps {
   rateMergeStyle: any;
   pendingAutomaticImport: any;
   importAbortControllerRef: any;
-  openImportPreview: (payload: any) => void;
   setUploadStatus: (value: any) => void;
   scheduleStatusClear: (ms?: number) => void;
   setBatchImportSummary: (value: any) => void;
@@ -212,7 +203,6 @@ export interface UploadFlowDeps {
   setAwaitingAccountChoice: (value: boolean) => void;
   awaitingAccountChoice: boolean;
   applyBatchImport: any;
-  processFile: any;
   // Auto-detection callbacks: called when the data was matched to a saved
   // account (so App can set it), or when detection failed and the UI should
   // ask for the account inside the wizard instead of blocking the upload.
@@ -223,11 +213,11 @@ export interface UploadFlowDeps {
 export const useUploadFlow = (deps: UploadFlowDeps) => {
   const {
     accountName, accountProfile, hasSavedAccountProfile, rateMergeStyle,
-    pendingAutomaticImport, importAbortControllerRef, openImportPreview,
+    pendingAutomaticImport, importAbortControllerRef,
     setUploadStatus, setBatchImportSummary, setPendingAutomaticImport,
     setPendingAutomaticFiles, setMappingReview, scheduleStatusClear,
     setAwaitingAccountChoice,
-    applyBatchImport, processFile, onAccountDetected, onRequestAccountSelection,
+    applyBatchImport, onAccountDetected, onRequestAccountSelection,
   } = deps;
 
   // Mirror of pendingAutomaticFiles for the resume path (see
@@ -248,177 +238,6 @@ export const useUploadFlow = (deps: UploadFlowDeps) => {
   // sees the account the user just picked.
   const accountNameRef = useRef<string>(accountName);
   accountNameRef.current = accountName || '';
-
-  const handleMultipleFiles = useCallback(
-    async (files: any) => {
-      // Cancel any in-flight single-file load before starting a batch.
-      importAbortControllerRef.current?.abort();
-      const controller = new AbortController();
-      importAbortControllerRef.current = controller;
-
-      // Filter out duplicate files by name and size to prevent redundant parses
-      const seenFiles = new Set<string>();
-      const uniqueFiles: any[] = [];
-      const duplicateFiles: string[] = [];
-
-      for (const file of files) {
-        const key = `${(file.name || '').trim().toLowerCase()}|${file.size ?? 0}`;
-        if (seenFiles.has(key)) {
-          duplicateFiles.push(file.name);
-        } else {
-          seenFiles.add(key);
-          uniqueFiles.push(file);
-        }
-      }
-
-      if (duplicateFiles.length > 0) {
-        console.warn(`[handleMultipleFiles] Duplicate files skipped: ${duplicateFiles.join(', ')}`);
-      }
-
-      const filesToProcess = uniqueFiles;
-      const totalFiles = filesToProcess.length;
-      // Track per-file progress percent (0–100) for live aggregation.
-      const filePercents = new Array(totalFiles).fill(0);
-
-      const cancelBatch = () => {
-        controller.abort();
-        setUploadStatus({
-          type: 'info',
-          message: 'Batch import cancelled.',
-          progress: 100,
-          cancelAction: null,
-        });
-        scheduleStatusClear(2000);
-      };
-
-      const emitBatchProgress = (fileIndex: any, filePercent: any, fileName: any) => {
-        filePercents[fileIndex] = filePercent;
-        const completedFiles = filePercents.filter((p: any) => p >= 100).length;
-        const overallPercent = Math.round(
-          filePercents.reduce((sum: any, p: any) => sum + p, 0) / totalFiles
-        );
-        const currentFile = Math.min(
-          completedFiles + (filePercent >= 100 ? 0 : 1),
-          totalFiles,
-        );
-        setUploadStatus({
-          type: 'info',
-          message: `File ${currentFile} of ${totalFiles} — ${fileName} — ${filePercent}%`,
-          progress: Math.min(overallPercent, 99),
-          cancelAction: cancelBatch,
-        });
-      };
-
-      setUploadStatus({
-        type: 'info',
-        message: `Preparing ${totalFiles} files for import preview...`,
-        progress: 0,
-        cancelAction: cancelBatch,
-      });
-
-      // Concurrency pool: process up to MULTI_FILE_CONCURRENCY files in parallel.
-      const results = new Array(totalFiles).fill(null);
-      const skippedResults = new Array(totalFiles).fill(null);
-      let nextIndex = 0;
-
-      const runWorker = async () => {
-        while (nextIndex < totalFiles) {
-          if (controller.signal.aborted) break;
-          const i = nextIndex;
-          nextIndex += 1;
-          const file = filesToProcess[i];
-          const fileType = detectFileType(file.name);
-          try {
-            if (fileType === 'xlsx' || fileType === 'xls' || fileType === 'xlsm') {
-              const { sheets, skippedSheets: rawSkipped } = await convertWorkbookToSheetsViaWorker(file, {
-                signal: controller.signal,
-                includeRawRowsForPreview: true,
-                onProgress: (progress: any) => {
-                  emitBatchProgress(i, progress.percent ?? 0, file.name);
-                },
-              });
-              emitBatchProgress(i, 100, file.name);
-              const selection = selectSheetsWithDetails(sheets);
-              results[i] = selection.selectedSheets;
-              skippedResults[i] = [
-                ...selection.skippedSheets,
-                ...(rawSkipped || []).map((name: any) => ({
-                  sheetName: name,
-                  workbookName: file.name,
-                  reason: 'Empty sheet or no data rows',
-                })),
-              ];
-            } else if (fileType === 'csv' || fileType === 'tsv' || fileType === 'txt') {
-              emitBatchProgress(i, 50, file.name);
-              const textTable = await parseCsvFileText(file);
-              emitBatchProgress(i, 100, file.name);
-              results[i] = [
-                {
-                  workbookName: file.name,
-                  sheetName: file.name.replace(/\.[^/.]+$/, '') || 'CSV',
-                  index: i,
-                  headerRow: textTable.headers,
-                  rows: textTable.rows,
-                  rowCount: textTable.rows.length,
-                },
-              ];
-              skippedResults[i] = [];
-            }
-          } catch (error) {
-            if (error instanceof Error && error.name === 'AbortError') {
-              throw error;
-            }
-            console.error(`Failed to parse file "${file.name}":`, error);
-            results[i] = [];
-            skippedResults[i] = [];
-          }
-        }
-      };
-
-      try {
-        const pool = Array.from(
-          { length: Math.min(MULTI_FILE_CONCURRENCY, totalFiles) },
-          () => runWorker()
-        );
-        await Promise.all(pool);
-      } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') {
-          return;
-        }
-        console.error('Failed to parse batch files:', error);
-        setUploadStatus({
-          type: 'error',
-          message: 'The batch files could not be processed. Please check the file set.',
-        });
-        scheduleStatusClear(5000);
-        return;
-      } finally {
-        if (importAbortControllerRef.current?.signal === controller.signal) {
-          importAbortControllerRef.current = null;
-        }
-      }
-
-      if (controller.signal.aborted) return;
-
-      const combinedSheets = results.flat().filter(Boolean);
-      const combinedSkipped = skippedResults.flat().filter(Boolean);
-
-      if (combinedSheets.length === 0 && combinedSkipped.length === 0) {
-        setUploadStatus(null);
-        setUploadStatus({ type: 'error', message: 'No usable sheets detected across the selected files.' });
-        scheduleStatusClear(5000);
-        return;
-      }
-
-      openImportPreview({
-        fileName: `${totalFiles} files batch`,
-        sheets: combinedSheets,
-        skippedSheets: combinedSkipped,
-      });
-      setUploadStatus(null);
-    },
-    [importAbortControllerRef, openImportPreview, setUploadStatus, scheduleStatusClear]
-  );
 
   const handleAutomaticImport = useCallback(
     async (files: any, mappingOverrides: any = {}, customMetricAnswers: any = {}) => {
@@ -732,69 +551,10 @@ export const useUploadFlow = (deps: UploadFlowDeps) => {
     [handleAutomaticImport]
   );
 
-  // Single-file entry point: when an account profile is saved the file skips
-  // the manual preview route entirely and goes straight to the automatic
-  // import. This early-out used to sit at the top of processFile (S1(d)); it
-  // moved here so this module has no edge back into the batch-import module —
-  // see the cycle note at the top of the file.
-  const routeSingleFile = useCallback(
-    async (file: any) => {
-      if (!file) return;
-
-      if (loadAccountProfile(accountName)) {
-        await handleAutomaticImport([file]);
-        return;
-      }
-
-      await processFile(file);
-    },
-    [accountName, handleAutomaticImport, processFile]
-  );
-
-  const handleFileUpload = useCallback(
-    async (event: any) => {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-
-      if (files.length === 1) {
-        await routeSingleFile(files[0]);
-        if (event.target) event.target.value = '';
-        return;
-      }
-
-      await handleMultipleFiles(files);
-      if (event.target) event.target.value = '';
-    },
-    [routeSingleFile, handleMultipleFiles]
-  );
-
-  const handleFileDrop = useCallback(
-    (fileOrFiles: any) => {
-      console.log('[DEBUG 1a - handleFileDrop] File(s) dropped:', fileOrFiles);
-      if (!fileOrFiles) return;
-
-      if (Array.isArray(fileOrFiles) || (typeof FileList !== 'undefined' && fileOrFiles instanceof FileList)) {
-        const files = Array.from(fileOrFiles);
-        if (files.length === 1) {
-          routeSingleFile(files[0]);
-        } else if (files.length > 1) {
-          handleMultipleFiles(files);
-        }
-        return;
-      }
-
-      routeSingleFile(fileOrFiles);
-    },
-    [routeSingleFile, handleMultipleFiles]
-  );
-
   return {
-    handleMultipleFiles,
     handleAutomaticImport,
     continueAutomaticImport,
     resumePendingImport,
     handleAutomaticFileUpload,
-    handleFileUpload,
-    handleFileDrop,
   };
 };
