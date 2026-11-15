@@ -29,7 +29,7 @@ The owner (Beeshoy) is a call-center team leader and a **beginner at coding**. H
 3. **Edit the existing code. Do not rebuild.** No rewrites he didn't ask for.
 4. **UI:** follow `docs/frontend-design.md` (light mint look, his choice on 2026-11-09), keep color-coding. Never design without confirmation: show an HTML mock-up first.
 5. **Mapping and alias fixes go only in `importPolicy.ts`** (the repo's standing rule, full text in the Reference section below).
-6. **Before every commit run** `tsc -b`, `npm test`, `npm run lint` and `npm run build`. Baseline on 2026-11-14 (after removing the Bonus Score): tsc clean, 468/468 tests pass, lint 0 errors (104 warnings).
+6. **Before every commit run** `tsc -b`, `npm test`, `npm run lint` and `npm run build`. Baseline on 2026-11-15 (after deleting the dead import wizard): tsc clean, 416/416 tests pass, lint 0 errors (99 warnings).
 7. **Commit straight to `main`. No branches, no pull requests** (his decision). One commit per step. Tick that step's `[ ]` box in this file in the same commit.
 8. If a step changes the plan, update this file and say so.
 
@@ -127,7 +127,7 @@ Most critical first. Codes in bold are the old item numbers; the checklist below
 | # | Code | What | Fix | Size | Step |
 |---|---|---|---|---|---|
 | 17 | **C2** | ✅ Done 2026-11-10: "Gemini" names (30 hits in 11 files) | Renamed to `executeAiAction`, `AiLoader`, `.ai-btn` | S | 10 |
-| 18 | **S4c** | `ImportPreviewModal.tsx` is 1,347 lines | Move its state and handlers into a hook. Move only. | M | 10 |
+| 18 | **S4c** | `ImportPreviewModal.tsx` was 1,347 lines | **Dropped:** the file was deleted 2026-11-15 (unreachable since 2026-09-20). | – | – |
 | 19 | **S20** | `COL_DEFINITIONS` used in 25 places in 8 files | Tidy only when touching them | S | 10 |
 | 20 | **S23** | `runChartData` rebuilds its date list each time (`metrics.ts`) | Only if it measures slow | S | 10 |
 | 21 | **U1** | About 51 emoji-led labels (old audit) | SVG icons, with the Step 9 redesign | M | 9 |
@@ -175,8 +175,9 @@ Format: `[ ]` open · `[x]` done. Codes in brackets point to sections below: **B
 
 ### Step 3: Dates
 - [x] `September 2026`, `Sep-26`, `Sep 5, 2026`, `9/2026` parse to the correct date in Cairo time [X1]
-- [x] Sheet name (e.g. "Sep") can supply the month [X1]. Only for a sheet with no date column; year from the file name (one distinct 20xx) or from the sheet name ("Sep-26"); otherwise rows stay undated with a visible warning. The import preview also asks for the year when it is missing (pick this year, the 2 before, or skip)
-- [x] Per-file date-format setting (DD/MM vs MM/DD) [X7]. The order is read from the file's own dates (any `13/09` or `9/13`), default day first. The import preview has a Dates section per sheet: it shows how dates are read with 3 examples, warns when the file cannot prove the order, and lets you switch. Not yet checked in a real browser
+- [x] Sheet name (e.g. "Sep") can supply the month [X1]. Only for a sheet with no date column; year from the file name (one distinct 20xx) or from the sheet name ("Sep-26"); otherwise rows stay undated with a visible warning. The question for a missing year lived in the old import preview, which was deleted 2026-11-15 (see the open Dates box below)
+- [x] Per-file date-format setting (DD/MM vs MM/DD) [X7]. The order is read from the file's own dates (any `13/09` or `9/13`), default day first. The reading itself (`dateText.ts`, `detectDateOrder`) stays. The old import preview had a Dates section per sheet (3 examples, a warning, a switch); that screen was deleted 2026-11-15 (see the open Dates box below). Not yet checked in a real browser
+- [ ] **Bring the Dates controls back in the live import flow** (`upload/ImportLanding.tsx`): per-sheet DD/MM vs MM/DD switch with 3 example dates, a warning when the file cannot prove the order, and the year question when a sheet name gives only a month. Today the live import decides alone (detected order, else day first) and does not ask. Old code to copy from: commit `bc9542e`, `import/DatesSection.tsx`, `import/datePreview.ts` (`describeSheetDates`) and their tests. Confirm the design with him first.
 
 ### Step 4: Storage and privacy
 - [x] Data lives in IndexedDB, not `localStorage` (no 5 MB cap, no silent loss) [B4]. Done 2026-11-09: new `idbStore.ts` (tiny IndexedDB helper); `persistence.ts` saves the big data (agents, supervisors, daily history) there, newest save wins; `main.tsx` loads it before the first screen (`preloadPersistedDashboardState`); an older save in localStorage is copied over once, then removed; a refused save shows a red message instead of silence. Small keys (view choices, learned mappings, account profiles, sidebar) stay in localStorage. Browser test, 150,000 fake agent-days, reload the page (ran): before 0 of 150,000 survived (localStorage held 105 bytes); after 150,000 of 150,000 and calls 3,675,000 = 3,675,000. Two-file 300K merge test still 10/10. 14 new unit tests (`idbStore.test.ts`, `persistence.test.ts`, with the `fake-indexeddb` dev package). Re-run: `tools/e2e_storage_reload.mjs` (header says how). Not tested: a real browser with real data on your PC.
@@ -258,7 +259,8 @@ Remove `@ts-nocheck` [K5], file by file (9 files, 3,477 lines, counted 2026-11-1
 Other cleanup:
 - [ ] Typed dashboard context: replace `createContext<any>` in `hooks.ts` with a real type, and add a test that fails if a component uses an AI member the hook does not return [C4]
 - [x] Rename Gemini names to neutral ones: `executeGeminiAction` → `executeAiAction`, `GeminiLoader` → `AiLoader`, `.gemini-btn` → `.ai-btn` [C2]. Done 2026-11-10: names only, no logic change. 30 lines in 11 files (`hooks.ts`, `shared.tsx`, the 6 AI tabs and modals, `chartActionPlanModal.tsx`, `aiSwitch.test.ts`, `dashboard.css`); 0 "gemini" left in `src/` (ran). tsc clean, 460/460 tests, lint 0 errors, build OK (ran). Chromium on fake data: `tools/e2e_page_layout.py` 66 of 66 incl. no JavaScript errors (ran); built CSS holds `.ai-btn`, built CSS and JS hold no "gemini" (ran). Not run: `tools/e2e_s12_copy_button.py` (hard-coded browser path), and the AI buttons were not clicked (the AI is frozen).
-- [ ] Split `ImportPreviewModal.tsx` (1,347 lines) further: move its state and handlers into a hook. Move only; do not fix its 4 `setState`-in-effect warnings in the same commit [S4]
+- [x] ~~Split `ImportPreviewModal.tsx` further [S4]~~ Dropped: the file was deleted (next box).
+- [x] **Dead import wizard deleted** (his OK 2026-11-15). 13 files, 3,918 lines: `ImportPreviewModal.tsx`, `ManageMemoryModal.tsx`, `DatesSection.tsx`, `ImportPreviewModal.css`, `previewState.ts`, `datePreview.ts`, `account-profile-builder.ts`, the unused `src/styles/App.css`, and the 4 test files of the deleted code (52 tests). Nothing imported them (the wizard was unplugged in commit 29a1e46, 2026-09-20). Old code stays in git history at commit `bc9542e`. Checks (ran): tsc clean, 416/416 tests, lint 0 errors (99 warnings), build OK; built CSS 69,196 → 54,192 bytes, JavaScript unchanged (871,554 bytes, the wizard was already left out of the build); browser: account picker, add workbook, header 16/16, layout 85/85, polish 38/38 and offenders 24/25 (X9) give the same results as before. **What is gone:** the Dates controls (DD/MM switch, year question; see the open box in step 3); saving, forgetting and listing learned column mappings (the live import only reads them, the same as before); building a custom account profile from a wizard (the live upload still saves its own profiles). **Not done, still in the code:** the wizard's wiring (`confirmImportPreview` and `processFile` in `batchImport.ts`, the preview state in `state.ts`, the old upload path in `uploadFlow.ts` and `dropZone.tsx`). Next step, separate commit, needs his OK.
 - [ ] `COL_DEFINITIONS` is referenced from 25 places in 8 files; tidy only when touching them [S20]
 - [ ] `runChartData` rebuilds its date list on every recompute (`metrics.ts`); only if it measures slow [S23]
 - [ ] Decide: should an in-flight import be aborted when the page unmounts? Not done today; it changes visible behavior, so needs his OK
@@ -322,13 +324,13 @@ Test used: 2 agents × 10 calls per file.
 
 | Sev | Finding | Evidence |
 |---|---|---|
-| ⛔ | **X1 Month-label dates land in the wrong month in Cairo time.** `September 2026` → **2026-08-31**. `Sep-26` → 2001-09-25. `Sep 5, 2026` → Sep 4. `9/2026` → null. A VOC sheet named "Sep" is never read as the month. **Update:** the date text is now parsed correctly (step 3, change 1, `import/dateText.ts`, 14 tests); the sheet-name part is fixed too (change 3, `import/sheetMonth.ts`); the import preview now shows the order and asks for a missing year (`DatesSection.tsx`). | ran |
+| ⛔ | **X1 Month-label dates land in the wrong month in Cairo time.** `September 2026` → **2026-08-31**. `Sep-26` → 2001-09-25. `Sep 5, 2026` → Sep 4. `9/2026` → null. A VOC sheet named "Sep" is never read as the month. **Update:** the date text is now parsed correctly (step 3, change 1, `import/dateText.ts`, 14 tests); the sheet-name part is fixed too (change 3, `import/sheetMonth.ts`); the screen that showed the order and asked for a missing year was deleted 2026-11-15 (open Dates box in step 3). | ran |
 | ✅ | **X2 Missing is saved as 0** for calls, AHT, VXS, resolve2hr, resolve3d. A Sales-only file would write VXS 0 and AHT 0. | read **Fixed 2026-11-09** (step 2): `buildDayRecord` in `dayRecord.ts`; missing, `-` and `n/a` stay null, a real 0 stays 0 (ran). |
 | ✅ | **X3 Invented survey counts.** When only a VXS % exists, `helpers.ts` sets surveys = max(1, round(calls × 5%)), which skews weighted CSAT. | read **Fixed 2026-11-09** (step 2): the 5% rule is gone; floor figures use real counts only (ran). |
 | 🟡 | **X4** `isOff = calls === 0` drops absent and AUX-only days from rollups. | read |
 | 🟡 | **X5** Trend column compares a period with itself in monthly view, so it always shows "STABLE +0.00%". VXS only. | ran, seen live |
 | ✅ | **X6** Two offender systems with different rules (Chronic 3+ in a row, Repeated 2+ in a row). **Fixed 2026-11-09**: one rule, named Repeated, 2 of the latest 3 months. | ran |
-| 🟡 | **X7** Dates default to DD/MM silently, with no per-file setting. **Update:** order is now detected per sheet (`import/dateText.ts`, `detectDateOrder`); a sheet with no proof still defaults to DD/MM, but the import preview now warns and lets you switch (`DatesSection.tsx`). | ran |
+| 🟡 | **X7** Dates default to DD/MM silently, with no per-file setting. **Update:** order is now detected per sheet (`import/dateText.ts`, `detectDateOrder`); a sheet with no proof still defaults to DD/MM, but the warning and the switch lived in the old import preview, deleted 2026-11-15; to be rebuilt in the live import flow (open Dates box in step 3). | ran |
 | ✅ | **X8** Repo hygiene: 5 Python scripts, 3 PNGs and `.tmp_test` in the root. README says 8 tabs; there are 9. | ran **Fixed** (step 10, commit 5108eb0): scripts moved to `tools/`, PNGs and `.tmp_test` removed, README says 9 tabs. |
 | ⛔ | **X9 (new, found 2026-11-09)** In the Repeated Offenders tab (then named Chronic), clicking the coaching-plan button throws `TypeError: setUploadStatus is not a function` (`FloorOffendersTab.tsx:80`). Confirmed again in a real browser after the X6 change. The tab reads `setUploadStatus` and `scheduleStatusClear` from the dashboard data, but the hook's returned object does not include them. Same failure class as C4, on `dashData` instead of `aiTools`. Not fixed yet; he deferred it on 2026-11-10 ("not now"), so it waits for his OK. | ran |
 
@@ -340,7 +342,7 @@ Test used: 2 agents × 10 calls per file.
 TODAY
  Excel/CSV (you hand-merge → 1 CSV) ──► drop files
    └─► Worker parses XLSX   (CSV is parsed on the main thread)
-        └─► Preview modal (mapping prompts)
+        └─► (old Preview modal removed 2026-11-15; imports run automatically)
              └─► map → aggregate → validate → merge   (main thread)
                   └─► applyBatchImport: history[agent][day] = {19 fixed fields}  ⛔ REPLACES
                        └─► localStorage JSON (~5 MB cap)                          ⛔ fails silently
@@ -463,7 +465,7 @@ When a dashboard metric (handoffs, 2HR, 3DR, CSAT, AHT, or any other field) show
 1. **`tsc` is blind to the 8 `@ts-nocheck` files.** A clean `tsc -b` proves nothing about them. Check them by reading the diff and by requesting them through the Vite dev server (the page must still load).
 2. **The dashboard context is typed `any`** (`DashboardContext` in `hooks.ts`). Adding or removing a member of a hook's return object is not checked against its users. Search every consumer when you change one.
 3. **The object returned by `useDashboardData` is a public contract.** Many components read its keys. Adding a key is fine; renaming or removing one needs a search of every user first.
-4. **The `import/` folder is layered and must stay acyclic:** `types` → (`importPolicy` | `schemaNormalizer` | `mergeData` | `columnFingerprinter` | `granularityDetector` | `mappingMemory` | `csvParser` | `fileTypeDetector` | `sheetSelector` | `validation`) → `importService` → `ImportPreviewModal`. Pure functions only below the UI line. `workbookWorker.ts` keeps its own inline helper copy and `.ts` import extensions on purpose (the worker loads outside the bundler).
+4. **The `import/` folder is layered and must stay acyclic:** `types` → (`importPolicy` | `schemaNormalizer` | `mergeData` | `columnFingerprinter` | `granularityDetector` | `mappingMemory` | `csvParser` | `fileTypeDetector` | `sheetSelector` | `validation`) → `importService` → UI. Pure functions only below the UI line. `workbookWorker.ts` keeps its own inline helper copy and `.ts` import extensions on purpose (the worker loads outside the bundler).
 5. **Every `setTimeout` that calls `setState` needs an owner that clears it.** Use `scheduleStatusClear` in `state.ts` for upload-status toasts.
 6. **Rules of hooks:** every early `return` sits below every hook call.
 7. **Saved-data keys in browser storage must not be renamed** without a migration; renaming silently discards learned mappings and account profiles. All access goes through `storage.ts`.
@@ -486,7 +488,6 @@ When a dashboard metric (handoffs, 2HR, 3DR, CSAT, AHT, or any other field) show
 | `dashboard/import/fileTypeDetector`, `csvParser`, `workbookLoader`, `workbookWorker`, `sheetSelector` | Read files; Excel parsing runs in a Web Worker |
 | `dashboard/import/importPolicy`, `columnFingerprinter`, `mappingMemory`, `accountDetector`, `excelSerialRange` | Column mapping engine, value-pattern detection, learned mappings, Excel serial-date ranges |
 | `dashboard/import/schemaNormalizer`, `validation`, `aggregateTransactions`, `mergeData`, `granularityDetector`, `importService`, `asyncUtils`, `types` | Normalize, clean, roll up per-call rows to agent-day, merge, orchestrate |
-| `dashboard/import/ImportPreviewModal.tsx`, `previewState.ts`, `ManageMemoryModal.tsx` | Preview and mapping UI |
 | `accountSetup/` | Account profile schema, builder and storage |
 | `src/styles/dashboard.css` | Dashboard CSS (hand-written, includes 189 utility classes) |
 

@@ -2,8 +2,8 @@
 // so the upload screen never has to ask "which account?" up front.
 //
 // Strategy (data-driven, cheap): for every saved account profile, count how
-// many of its remembered metric columns (matchedColumns captured by the
-// ImportPreviewModal wizard at setup time) actually appear as headers in the
+// many of its remembered metric columns (matchedColumns captured when the
+// account profile was saved) actually appear as headers in the
 // scanned workbook(s). The account with the strongest overlap wins.
 //
 // Confidence rules:

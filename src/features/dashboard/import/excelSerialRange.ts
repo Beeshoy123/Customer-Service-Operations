@@ -10,7 +10,7 @@
 //
 // Layering note: this file has ZERO imports so it sits below every member of
 // the import/ folder's acyclic layer list (types → pure modules → importService
-// → ImportPreviewModal). columnFingerprinter.ts previously had no imports at
+// → UI). columnFingerprinter.ts previously had no imports at
 // all and must not gain an edge into importPolicy.ts (which already imports
 // FROM it) — hence this dedicated leaf module instead of importing from either.
 
