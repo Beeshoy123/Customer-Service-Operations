@@ -31,3 +31,4 @@ customer-service-ops-changes.patch
 *.xlsx
 *.xls
 fake-floor-*/
+!/test-data/fake-quarter/*.xlsx

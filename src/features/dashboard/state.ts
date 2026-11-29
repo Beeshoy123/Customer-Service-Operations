@@ -99,8 +99,8 @@ export const useDashboardDataState = (persistedState: any, accountName: string, 
     saveRateMergeStyle(accountName, style);
   }, [accountName]);
 
-  // One flat bundle — useDashboardData destructures all of it and forwards it
-  // through the unchanged 37-key return object, so no consumer changes.
+  // One flat bundle — useDashboardData selects the state and callbacks needed
+  // by dashboard consumers.
   // S3: memoized so `state` keeps a stable identity when nothing changed —
   // useState setters and the refs/callbacks above are referentially stable,
   // so the deps below only list the values that can actually change.

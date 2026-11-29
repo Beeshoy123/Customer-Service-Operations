@@ -169,14 +169,14 @@ export const useDashboardData = (onDataReset = null, accountName = '', onImportC
   // they need — it recomputes whenever any value they read changes).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- see rationale above; setters/refs/callbacks omitted deliberately.
   return useMemo(() => ({
-    agents, supervisors, oamName, historicalData, hasUploadedData, uploadStatus, batchImportSummary,
+    agents, supervisors, oamName, historicalData, hasUploadedData, uploadStatus, setUploadStatus, scheduleStatusClear, batchImportSummary,
     handleFileUpload, handleFileDrop, handleAutomaticImport, handleAutomaticFileUpload, continueAutomaticImport, resumePendingImport, mappingReview, rateMergeStyle, setRateMergeStyle, applyBatchImport, resetDashboard,
     accountProfile, hasSavedAccountProfile, importPreview, openImportPreview, closeImportPreview, confirmImportPreview,
     activeTimeframe, setActiveTimeframe, selectedWeek, setSelectedWeek, selectedDate, setSelectedDate,
     selectedDow, setSelectedDow, selectedMonth, setSelectedMonth, loadedMonths, monthLabel,
     getAgentDataForTimeframe, handleDateChange, getTopHeadlineMonth,
   }), [
-    agents, supervisors, oamName, historicalData, hasUploadedData, uploadStatus, batchImportSummary,
+    agents, supervisors, oamName, historicalData, hasUploadedData, uploadStatus, setUploadStatus, scheduleStatusClear, batchImportSummary,
     mappingReview, rateMergeStyle, accountProfile, hasSavedAccountProfile, importPreview,
     activeTimeframe, selectedWeek, selectedDate, selectedDow, selectedMonth, loadedMonths,
     handleFileUpload, handleFileDrop, handleAutomaticImport, handleAutomaticFileUpload, continueAutomaticImport, resumePendingImport,

@@ -143,7 +143,7 @@ Format: `[ ]` open · `[x]` done. Codes in brackets point to sections below: **B
 
 ### Bugs found during work (fix when he approves)
 - [x] **Bonus Score removed** (his decision 2026-11-14: no bonus calculation and no bonus ranking in the dashboard). Done: `calculateBonus`, the `bonus` field on every aggregate, the `bonus` entry in `METRIC_CONFIG` and its imports and comments are gone. The Trends tab now starts on C-Sat (`vxs`) instead of Bonus Score, and the dropdown no longer lists it. **Behavior change, approved:** Repeated Offenders used to include Bonus Score as a metric (target 100), so an agent with C-Sat, 3DR and hand-offs below target could be flagged on it; now it is not (ran: the new test fails on the old code). Unchanged: no roster column, KPI tile or ranking ever used bonus (the only ranking code is the AHT/Hold/DPC/Net OCC burnout list), and saved data had no bonus field. 4 new tests in `noBonus.test.ts`. Checks (ran): tsc clean, 468/468 tests, lint 0 errors (104 warnings), build OK, `tools/e2e_repeated_offenders.py` 24/25 (X9 only), throwaway Trends check on fake data: starts on C-Sat, no Bonus option, no JavaScript errors. Note: on that fake seed the Trends heatmap shows only the OAM row with no values, the same before and after this change, so bonus was not the cause of the empty heatmap.
-- [ ] **X9** Repeated Offenders (tab was called Chronic) coaching-plan button crashes: `setUploadStatus is not a function` (`FloorOffendersTab.tsx:80`). Make the hook return `setUploadStatus` and `scheduleStatusClear`, add a test, then re-check every tab for the same kind of missing member. Details in "Also found". **Status 2026-11-10: still open. He chose "not now" (deferred); do not fix until he asks.** Small fix: about one function hand-out in the hook plus a test. The browser test `tools/e2e_repeated_offenders.py` shows it as its 1 failing check (23/24) until then.
+- [x] **X9** Repeated Offenders coaching-plan button crashed because `useDashboardData` did not return `setUploadStatus` or `scheduleStatusClear`. **Fixed 2026-11-30:** the hook now forwards both state callbacks. The existing browser regression `tools/e2e_repeated_offenders.py` failed only on the X9 error check before the fix (24/25) and now passes (25/25). Clicked all 7 sidebar views with no browser errors; a source check found no missing `dashData` fields. The earlier "not now" decision from 2026-11-10 is superseded by his request to fix X9.
 - [ ] **X10 (found 2026-11-10, not fixed)** The Timeframe menu (the calendar button in the top bar) opens underneath the page header card: its top part, with the Monthly / Weekly / Daily / Day of Week buttons, is blurred and cannot be clicked with the mouse; only the month box at the bottom works. Same result before and after the menu.tsx change, so it is older (ran, Chromium 1366x768, fake data: the point at the menu's top edge belongs to `.workspace-header`). Probe: the top bar is `position: static` with z-index 40, the menu has z-index 100 (read from computed styles). Likely cause is the stacking order from the glass header (step 9); not diagnosed. The Metrics menu (gear button) is probably covered the same way: a mouse click on its first tick box timed out in the same test. Needs a fix in CSS only, with his OK. Update 2026-11-13 (ran, 1366x768): the menu now opens on top and is clickable (the element at its top edge is the menu itself); the Monthly / Weekly / Daily / Day of Week buttons look washed out (screenshot). Still not fixed.
 
 ### Step 0: Safety net for the math (tests only)
@@ -273,7 +273,7 @@ Other cleanup:
 
 1. **Order:** is 0 → 10 OK, or do you want recipes earlier?
 2. **AI reports (FROZEN by his decision 2026-11-09):** the features stay in the app, switched off and showing "Under construction", until he decides how the AI should work. Options: (A) a local model, nothing leaves his PC; (B) the app builds an anonymous brief and he pastes it into a chat himself, no API key in the app; (C) a paid API with anonymous totals only. If he goes back to Gemini: the free API tier lets Google use the prompts to improve its products, the paid tier does not (web search 2026); Claude's API is not used for training by default, retention window to be confirmed. Raw named data to any cloud AI is not an option. Also check the company's rules before any outside AI.
-3. **Samples (needed before step 8 only):** one file per type (VOC, Sales, Absenteeism, AUX) with headers and 3–5 rows. Fake the agent names if you like.
+3. **Samples (needed before step 8 only):** one file per type (VOC, Sales, Absenteeism, AUX) with headers and 3–5 rows. Fake the agent names if you like. **Status 2026-11-30:** the fake-quarter workbooks include agent/day VOC, calls, resolution and distribution, but no Sales, Absenteeism or AUX. They do not complete Step 8; those sample types and the floor/month data design are still open.
 4. ✅ **Look (decided 2026-11-09):** the light mint design in `docs/frontend-design.md`, not a dark canvas. Still to confirm: the hero, action queue and Data Health panel on that look. An HTML mock-up comes first, before any UI is built. Note: `docs/frontend-design.md` proposes a light mint-grey base with forest green and peach instead of a dark canvas. Which look do you want: dark or the light mint one?
 5. **Policy (before step 7b):** does the company allow agent-level data in Google Sheets? Which Google account holds the sheets: personal or company?
 6. **Rates across files (parked, see Step 2):** should "newer file wins" be the default for AHT, VXS and other rates when two files give the same agent + day? He said same KPI in two files means an update, but is not sure about changing the default yet.
@@ -332,7 +332,7 @@ Test used: 2 agents × 10 calls per file.
 | ✅ | **X6** Two offender systems with different rules (Chronic 3+ in a row, Repeated 2+ in a row). **Fixed 2026-11-09**: one rule, named Repeated, 2 of the latest 3 months. | ran |
 | 🟡 | **X7** Dates default to DD/MM silently, with no per-file setting. **Update:** order is now detected per sheet (`import/dateText.ts`, `detectDateOrder`); a sheet with no proof still defaults to DD/MM, but the warning and the switch lived in the old import preview, deleted 2026-11-15; to be rebuilt in the live import flow (open Dates box in step 3). | ran |
 | ✅ | **X8** Repo hygiene: 5 Python scripts, 3 PNGs and `.tmp_test` in the root. README says 8 tabs; there are 9. | ran **Fixed** (step 10, commit 5108eb0): scripts moved to `tools/`, PNGs and `.tmp_test` removed, README says 9 tabs. |
-| ⛔ | **X9 (new, found 2026-11-09)** In the Repeated Offenders tab (then named Chronic), clicking the coaching-plan button throws `TypeError: setUploadStatus is not a function` (`FloorOffendersTab.tsx:80`). Confirmed again in a real browser after the X6 change. The tab reads `setUploadStatus` and `scheduleStatusClear` from the dashboard data, but the hook's returned object does not include them. Same failure class as C4, on `dashData` instead of `aiTools`. Not fixed yet; he deferred it on 2026-11-10 ("not now"), so it waits for his OK. | ran |
+| ✅ | **X9 (found 2026-11-09)** In the Repeated Offenders tab (then named Chronic), clicking the coaching-plan button threw `TypeError: setUploadStatus is not a function`. **Fixed 2026-11-30:** `useDashboardData` now returns both callbacks required by the tab. The browser regression passes 25/25 checks; all 7 sidebar views were clicked without browser errors, and a source audit found no missing dashboard fields. | ran |
 
 ---
 
@@ -507,6 +507,20 @@ Run `node tools/make-fake-floor.mjs` (from the repo, after `npm install`). It wr
 
 `answer_key_agent_month.csv` and `answer_key_floor_month.csv` hold the true totals. Steps 1–3 and 8 should compare the app's numbers against them. `README.txt` in the output folder lists the built-in traps (supervisor change on Aug 15, overlapping re-export, mixed date formats, blank survey cells, training days with zero calls, pivot export, junk rows). Do not commit the generated files; commit changes to the script instead.
 
+### Imported workbook fixtures: Q3 2026
+
+`test-data/fake-quarter/` contains 12 fake Excel workbooks: one VOC, call-details, resolve and distribution workbook for each month, July–September 2026. They cover 350 fake agents, 25 supervisors and 5 ACMs, using daily weekday rows (92,400 source rows total). The VOC files contain survey and promoter counts; detractors are surveys minus promoters, as the app derives them. Resolve files use the app-supported percentages for 2HR and 3DR, not raw repeat-call counts.
+
+**Audit (ran 2026-11-30):** independently summed the workbook data, then ran the app's actual mapping, merge, day-record and team-rollup functions. All three months matched for calls, surveys, promoters, detractors, C-Sat, AHT, 2HR and 3DR.
+
+| Month | Calls | Surveys | Promoters | Detractors | C-Sat | AHT (s) | 2HR | 3DR |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Jul 2026 | 338,053 | 20,125 | 18,274 | 1,851 | 90.80% | 389.84 | 96.43% | 90.48% |
+| Aug 2026 | 308,697 | 18,375 | 16,680 | 1,695 | 90.78% | 389.97 | 96.43% | 90.48% |
+| Sep 2026 | 323,426 | 19,250 | 17,466 | 1,784 | 90.73% | 390.09 | 96.43% | 90.48% |
+
+This agent/day test set is separate from the richer `make-fake-floor.mjs` data above. It does not add Sales, Absenteeism, AUX or floor/month storage, so Step 8 remains open.
+
 ---
 
 ## Appendix: how this was checked
@@ -515,4 +529,7 @@ Run `node tools/make-fake-floor.mjs` (from the repo, after `npm install`). It wr
 - Probes with the repo's own functions: header mapping, 3-file transaction merge, date parsing, pivot headers, mapping confidence, 100K and 300K row timing.
 - Live app in Chromium (Cairo timezone) with synthetic data, for the screenshots and the storage-size estimate.
 - 2026-11-08: the old `recommendations.md` was checked item by item against the code (greps, file listings, `tsc`, tests). Done items were dropped; open items were merged above. Counts marked "old audit" were not rechecked.
+- 2026-11-30: X9 reproduced before the fix, then `tools/e2e_repeated_offenders.py` passed 25/25; all 7 sidebar views opened without browser errors, and the 31 dashboard fields read by consumers were present in the hook return.
+- 2026-11-30 quality checks: `npx tsc -b` and `npm run build` passed; `npm run lint` passed with warnings. `npm test` had 414 passing and 2 failing tests: both failures are in `aiSwitch.test.ts`, where Windows backslashes are compared with a slash-only expected path. The other 412 tests passed when that unrelated test file was excluded.
+- 2026-11-30: independently audited the 12 fake Q3 workbooks against the app's mapping and rollups; all listed monthly totals match (see table above).
 - Not yet checked: real 300K-row timing in the browser, and the overwrite behaviour across two real uploads. Both are planned for steps 1–2.
