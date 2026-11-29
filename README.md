@@ -111,7 +111,6 @@ src/
     errorBoundary.tsx              # top-level error boundary
     uploadStatus.tsx               # upload progress/status toast
   components/
-    dropZone.tsx                   # drag-and-drop upload zone
     menus.tsx                      # timeframe and settings controls
     shared.tsx                     # reusable charts and cards
   features/

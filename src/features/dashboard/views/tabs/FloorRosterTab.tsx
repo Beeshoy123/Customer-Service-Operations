@@ -1,5 +1,4 @@
 // Extracted from App.tsx (Phase 3 move-only refactor) — behavior must stay identical.
-import { DropZone } from '../../../../components/dropZone';
 import { MetricCell, TrendChipText } from '../../../../components/shared';
 import { COL_DEFINITIONS, getDynamicTarget } from '../../config';
 import { calculateTrend } from '../../helpers';
@@ -11,7 +10,7 @@ const ROSTER_ROW_BASE = 'roster-row transition-all duration-300 hover:-translate
 
 // ─── Floor Roster Tab ──────────────────────────────────────
 export const FloorRosterTab = () => {
-  const { dashData, metrics, aiTools, uiState, uiHandlers } = useDashboard();
+  const { metrics, aiTools, uiState, uiHandlers } = useDashboard();
   return (
   <TabFrame icon="roster" title="Team roster">
   <div className="table-scroll-area">
@@ -143,10 +142,7 @@ export const FloorRosterTab = () => {
                 {metrics.sortedSupervisors.length === 0 && (
                   <tr>
                     <td colSpan={COL_DEFINITIONS.length + 2} className="text-center p-0">
-                      {dashData.hasUploadedData
-                        ? <div className="p-10 text-slate-500">{`No supervisors found matching "${uiState.searchQuery}"`}</div>
-                        : <DropZone />
-                      }
+                      <div className="p-10 text-slate-500">{`No supervisors found matching "${uiState.searchQuery}"`}</div>
                     </td>
                   </tr>
                 )}

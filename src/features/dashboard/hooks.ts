@@ -71,13 +71,11 @@ export const useDashboardData = (onDataReset = null, accountName = '', onImportC
     hasUploadedData, setHasUploadedData,
     uploadStatus, setUploadStatus, scheduleStatusClear,
     batchImportSummary, setBatchImportSummary,
-    importPreview, setImportPreview,
     mappingReview, setMappingReview,
     pendingAutomaticImport, setPendingAutomaticImport,
     pendingAutomaticFiles, setPendingAutomaticFiles,
     awaitingAccountChoice, setAwaitingAccountChoice,
     rateMergeStyle, setRateMergeStyle,
-    openImportPreview, closeImportPreview,
     importAbortControllerRef,
     onImportColumnsScanRef,
     loadedMonths,
@@ -90,7 +88,7 @@ export const useDashboardData = (onDataReset = null, accountName = '', onImportC
       agents, supervisors, oamName, historicalData, hasUploadedData,
       activeTimeframe, selectedWeek, selectedDate, selectedDow, selectedMonth, selectedMonthChosen,
       setAgents, setSupervisors, setHistoricalData, setHasUploadedData, setBatchImportSummary,
-      setImportPreview, setMappingReview, setPendingAutomaticImport, setPendingAutomaticFiles,
+      setMappingReview, setPendingAutomaticImport, setPendingAutomaticFiles,
       setAwaitingAccountChoice,
       setUploadStatus, setActiveTimeframe, setSelectedWeek, setSelectedDate, setSelectedDow,
       setSelectedMonthRaw, setSelectedMonthChosen,
@@ -110,34 +108,32 @@ export const useDashboardData = (onDataReset = null, accountName = '', onImportC
     });
   }, [loadedMonths, selectedMonthChosen]); // oxlint-disable-line react-hooks/exhaustive-deps -- setSelectedMonthRaw comes from ./state (S1a), untraceable to its useState here
 
-  // S1(d): applyBatchImport, confirmImportPreview and processFile now live in
-  // ./batchImport.ts (move-only extraction, old recommendations.md at commit d34eb57). They are fed
-  // into useUploadFlow below as parameters — batchImport.ts and uploadFlow.ts
-  // never import each other (the S1(c) cycle break made that possible).
-  const { applyBatchImport, confirmImportPreview, processFile } = useBatchImport({
-    agents, supervisors, historicalData, batchImportSummary, importPreview,
-    importAbortControllerRef, onImportColumnsScanRef,
+  // S1(d): applyBatchImport now lives in ./batchImport.ts (move-only extraction,
+  // old recommendations.md at commit d34eb57). It is fed into useUploadFlow below
+  // as a parameter — batchImport.ts and uploadFlow.ts never import each other
+  // (the S1(c) cycle break made that possible). confirmImportPreview and
+  // processFile were deleted 2026-11-15 with the old import wizard.
+  const { applyBatchImport } = useBatchImport({
+    agents, supervisors, historicalData, batchImportSummary,
+    onImportColumnsScanRef,
     setAgents, setSupervisors, setHistoricalData, setHasUploadedData,
-    setSelectedDate, setActiveTimeframe, setUploadStatus, scheduleStatusClear, setBatchImportSummary,
-    openImportPreview, closeImportPreview,
+    setSelectedDate, setActiveTimeframe, setUploadStatus, scheduleStatusClear,
   });
 
-  // S1(c): handleMultipleFiles, handleAutomaticImport, continueAutomaticImport,
-  // handleAutomaticFileUpload, handleFileUpload and handleFileDrop now live in
-  // ./uploadFlow.ts (move-only extraction, old recommendations.md at commit d34eb57). The S1(d)
-  // callbacks below are injected as parameters — uploadFlow.ts never imports
-  // this module back, so the two can never form an import cycle (the
-  // processFile → handleAutomaticImport early-out moved into uploadFlow's
-  // routeSingleFile to make that possible).
+  // S1(c): handleAutomaticImport, continueAutomaticImport, resumePendingImport
+  // and handleAutomaticFileUpload now live in ./uploadFlow.ts (move-only
+  // extraction, old recommendations.md at commit d34eb57). The S1(d) callback
+  // below is injected as a parameter — uploadFlow.ts never imports this module
+  // back, so the two can never form an import cycle.
   const {
     handleAutomaticImport, handleAutomaticFileUpload, continueAutomaticImport,
-    resumePendingImport, handleFileUpload, handleFileDrop,
+    resumePendingImport,
   } = useUploadFlow({
     accountName, accountProfile, hasSavedAccountProfile, rateMergeStyle,
-    pendingAutomaticImport, importAbortControllerRef, openImportPreview,
+    pendingAutomaticImport, importAbortControllerRef,
     setUploadStatus, setBatchImportSummary, setPendingAutomaticImport,
     setPendingAutomaticFiles, setMappingReview, scheduleStatusClear,
-    applyBatchImport, processFile,
+    applyBatchImport,
     // Resume path plumbing: uploadFlow's UploadFlowDeps requires these (the
     // detection-fallback pause sets awaitingAccountChoice, and the file list
     // is mirrored through a ref inside uploadFlow to dodge stale closures).
@@ -170,18 +166,17 @@ export const useDashboardData = (onDataReset = null, accountName = '', onImportC
   // eslint-disable-next-line react-hooks/exhaustive-deps -- see rationale above; setters/refs/callbacks omitted deliberately.
   return useMemo(() => ({
     agents, supervisors, oamName, historicalData, hasUploadedData, uploadStatus, setUploadStatus, scheduleStatusClear, batchImportSummary,
-    handleFileUpload, handleFileDrop, handleAutomaticImport, handleAutomaticFileUpload, continueAutomaticImport, resumePendingImport, mappingReview, rateMergeStyle, setRateMergeStyle, applyBatchImport, resetDashboard,
-    accountProfile, hasSavedAccountProfile, importPreview, openImportPreview, closeImportPreview, confirmImportPreview,
+    handleAutomaticImport, handleAutomaticFileUpload, continueAutomaticImport, resumePendingImport, mappingReview, rateMergeStyle, setRateMergeStyle, applyBatchImport, resetDashboard,
+    accountProfile, hasSavedAccountProfile,
     activeTimeframe, setActiveTimeframe, selectedWeek, setSelectedWeek, selectedDate, setSelectedDate,
     selectedDow, setSelectedDow, selectedMonth, setSelectedMonth, loadedMonths, monthLabel,
     getAgentDataForTimeframe, handleDateChange, getTopHeadlineMonth,
   }), [
     agents, supervisors, oamName, historicalData, hasUploadedData, uploadStatus, setUploadStatus, scheduleStatusClear, batchImportSummary,
-    mappingReview, rateMergeStyle, accountProfile, hasSavedAccountProfile, importPreview,
+    mappingReview, rateMergeStyle, accountProfile, hasSavedAccountProfile,
     activeTimeframe, selectedWeek, selectedDate, selectedDow, selectedMonth, loadedMonths,
-    handleFileUpload, handleFileDrop, handleAutomaticImport, handleAutomaticFileUpload, continueAutomaticImport, resumePendingImport,
+    handleAutomaticImport, handleAutomaticFileUpload, continueAutomaticImport, resumePendingImport,
     setRateMergeStyle, applyBatchImport, resetDashboard,
-    openImportPreview, closeImportPreview, confirmImportPreview,
     getAgentDataForTimeframe, handleDateChange, getTopHeadlineMonth,
     setActiveTimeframe, setSelectedWeek, setSelectedDate, setSelectedDow, setSelectedMonth,
   ]);

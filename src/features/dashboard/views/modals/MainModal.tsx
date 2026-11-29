@@ -1,7 +1,9 @@
 // Extracted from App.tsx (Phase 4 move-only refactor) — behavior must stay identical.
 import React, { useMemo } from 'react';
 import { METRIC_CONFIG, getDynamicTarget, COL_DEFINITIONS } from '../../config';
-import { AiLoader, FormattedText, SubMetricCard, MetricCell } from '../../../../components/shared';
+import { AiLoader, FormattedText, SubMetricCard, MetricCell, ParetoColumn } from '../../../../components/shared';
+import { Icon, Segmented } from '../chrome/TabFrame';
+import { AI_ENABLED } from '../../aiSwitch';
 import { useDashboard } from '../../hooks';
 import { monthLabel } from '../../helpers';
 
@@ -10,8 +12,6 @@ const ROSTER_ROW_BASE = 'roster-row transition-all duration-300 hover:-translate
 const ROSTER_ROW_HIGHLIGHT = 'bg-blue-100 outline outline-2 outline-blue-500 rounded-md z-20';
 const AI_TOOL_BTN_BASE = 'px-3 py-2 rounded-lg font-bold transition-all flex items-center gap-2 text-sm';
 const AI_TOOL_BTN_OFF = 'text-slate-600 hover:bg-slate-200 border border-transparent';
-const SUP_TAB_BTN_BASE = 'px-4 py-2 rounded-lg font-bold text-sm transition-all';
-const SUP_TAB_BTN_OFF = 'text-slate-500 hover:bg-slate-200 border border-transparent';
 const PILL_ON = 'bg-white shadow-sm border border-slate-200 text-slate-900';
 const PILL_ON_DANGER = 'bg-white shadow-sm border border-slate-200 text-red-600';
 
@@ -21,25 +21,22 @@ const PILL_ON_DANGER = 'bg-white shadow-sm border border-slate-200 text-red-600'
 // Source: src/App.tsx -> AskAiContent
 const AskAiContent = ({ aiTools, uiState, uiHandlers }: any) => {
   const smartChips = [
-    "🔍 Why did 3DR drop yesterday?",
-    "🔍 Who has the highest Hand-offs vs NCW?",
-    "🔍 Which Supervisor is driving the most Sales?"
+    "Why did 3DR drop yesterday?",
+    "Who has the highest Hand-offs vs NCW?",
+    "Which Supervisor is driving the most Sales?"
   ];
 
 
   return (
-    <div className="flex flex-col gap-6 animate-slide-down bg-slate-50 p-6 rounded-xl border border-slate-200">
-      <div className="bg-white rounded-xl border border-slate-200 p-8 shadow-sm">
-        <div className="mb-4">
-          <h3 className="text-xl font-extrabold flex items-center gap-2 mb-1 text-slate-900"><span>🔍</span> Data Assistant</h3>
-        </div>
+    <div className="flex flex-col gap-6 animate-slide-down">
+      <div className="ask-card">
         <div className="chat-input-area border border-slate-300 rounded-lg p-1 bg-slate-50 focus-within:border-blue-500 transition-all shadow-sm flex items-center">
           <svg className="ml-3 text-slate-400" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input 
             type="text" className="chat-input border-none bg-transparent flex-1 text-slate-900 placeholder:text-slate-400 !outline-none !shadow-none" placeholder="e.g. Which supervisor has the highest AHT? or What is my overall C-Sat?"
             value={aiTools.askAiQuery} onChange={(e) => aiTools.setAskAiQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && aiTools.handleAskAiSubmit()} disabled={aiTools.askAiLoading}
           />
-          <button className="ai-btn w-auto !m-1" style={{ background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)', boxShadow: '0 4px 12px rgba(59, 130, 246, 0.2)' }} onClick={() => aiTools.handleAskAiSubmit()} disabled={aiTools.askAiLoading || !aiTools.askAiQuery.trim()}>Ask</button>
+          <button className="ai-btn w-auto !m-1" style={{ background: 'var(--cso-forest)', boxShadow: 'none' }} onClick={() => aiTools.handleAskAiSubmit()} disabled={aiTools.askAiLoading || !aiTools.askAiQuery.trim()}>Ask</button>
         </div>
         
         {/* Smart Chips Section */}
@@ -49,7 +46,7 @@ const AskAiContent = ({ aiTools, uiState, uiHandlers }: any) => {
               key={idx}
               onClick={() => aiTools.handleAskAiSubmit(chip)}
               disabled={aiTools.askAiLoading}
-              className="px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-600 text-xs font-semibold cursor-pointer hover:bg-slate-100 hover:text-blue-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+              className="ask-chip"
             >
               {chip}
             </button>
@@ -134,11 +131,9 @@ const SupervisorModalContent = () => {
     <div className="flex flex-col gap-6 mt-2 w-full min-w-0">
       {uiState.supTab === 'roster' && (
         <div className="flex flex-col gap-6 animate-slide-down w-full min-w-0">
-          <div className="p-5 bg-slate-50 rounded-xl border border-slate-200">
-            <div className="text-sm font-extrabold text-slate-900 uppercase mb-4 border-b border-slate-200 pb-2 flex items-center gap-2">
-               <span className="text-xl">📊</span> Team KPIs
-            </div>
-            <div className="grid grid-cols-6 gap-4">
+          <div className="modal-kpi-box">
+            <div className="modal-box-title"><span className="modal-badge"><Icon name="analysis" size={16} /></span> Team KPIs</div>
+            <div className="modal-kpi-grid">
               {(() => {
                   const aData = liveSupObj.activeData;
 
@@ -201,10 +196,10 @@ const SupervisorModalContent = () => {
                                type="button"
                                onClick={() => setExpandedRepeatOffenderCcms(roExpanded ? null : item.agent.ccms)}
                                title={`${detail}\nClick for month-by-month details`}
-                               className="text-xs font-extrabold px-1.5 py-0.5 rounded cursor-pointer"
+                               className="text-xs font-extrabold px-1.5 py-0.5 rounded cursor-pointer roster-ro-badge"
                                style={{ color: '#b91c1c', background: '#fee2e2', border: '1px solid #fecaca' }}
                              >
-                               🔁 {maxMisses}/{windowLength}mo {roExpanded ? '▴' : '▾'}
+                               <Icon name="repeat" size={12} /> {maxMisses}/{windowLength}mo <Icon name="chevron" size={12} className={roExpanded ? 'icon-flip' : ''} />
                              </button>
                            );
                          })()}
@@ -219,7 +214,7 @@ const SupervisorModalContent = () => {
                   {roExpanded && roHits.length > 0 && (
                     <tr>
                       <td colSpan={visibleColCount + 1} className="px-6 py-3" style={{ background: '#fffbeb', borderBottom: '1px solid #fde68a' }}>
-                        <div className="text-xs font-extrabold uppercase mb-1" style={{ color: '#92400e' }}>🔁 Repeated Offender — below target in 2+ of the latest 3 months</div>
+                        <div className="text-xs font-extrabold uppercase mb-1 ro-note-title" style={{ color: '#92400e' }}><Icon name="repeat" size={12} /> Repeated Offender — below target in 2+ of the latest 3 months</div>
                         {roHits.map(hit => (
                           <div key={hit.metric} className="text-xs" style={{ color: '#334155' }}>
                             <span className="font-bold">{hit.label}</span>: below target {hit.target} in {hit.missCount} of {hit.windowMonths.length} months —{' '}
@@ -240,56 +235,16 @@ const SupervisorModalContent = () => {
 
 
       {uiState.supTab === 'outliers' && (
-        <div className="flex flex-col gap-6 animate-slide-down">
-          <div className="grid grid-cols-2 gap-6">
-            <div className="p-6 bg-white rounded-xl border border-red-200 shadow-sm">
-              <div className="text-lg font-extrabold text-red-800 uppercase mb-4 flex items-center gap-2 border-b border-red-100 pb-3">
-                 <span className="text-2xl">⚠️</span> Negative Outliers
-              </div>
-              <div className="flex flex-col gap-4">
-                <div className="bg-red-50 p-4 rounded-lg">
-                  <div className="text-sm font-extrabold text-red-900 uppercase mb-3">CSAT Detractors</div>
-                  {topDetractors.length > 0 ? topDetractors.map(x => (
-                    <div key={x.agent.ccms} className="flex justify-between text-base mb-2 border-b border-red-100 pb-1">
-                      <span className="text-slate-700 font-semibold">{x.agent.name}</span><span className="text-red-600 font-bold">{Math.round(x.data.detractors)}</span>
-                    </div>
-                  )) : <div className="text-sm text-slate-500">None</div>}
-                </div>
-                <div className="bg-red-50 p-4 rounded-lg">
-                  <div className="text-sm font-extrabold text-red-900 uppercase mb-3">3DR Repeats</div>
-                  {topRepeats.length > 0 ? topRepeats.map(x => (
-                    <div key={x.agent.ccms} className="flex justify-between text-base mb-2 border-b border-red-100 pb-1">
-                      <span className="text-slate-700 font-semibold">{x.agent.name}</span><span className="text-red-600 font-bold">{Math.round(x.data.repeats3d)}</span>
-                    </div>
-                  )) : <div className="text-sm text-slate-500">None</div>}
-                </div>
-              </div>
-            </div>
-
-
-            <div className="p-6 bg-white rounded-xl border border-emerald-200 shadow-sm">
-              <div className="text-lg font-extrabold text-emerald-800 uppercase mb-4 flex items-center gap-2 border-b border-emerald-100 pb-3">
-                 <span className="text-2xl">🌟</span> Top Performers
-              </div>
-              <div className="flex flex-col gap-4">
-                <div className="bg-emerald-50 p-4 rounded-lg">
-                  <div className="text-sm font-extrabold text-emerald-900 uppercase mb-3">Clean CSAT (100%)</div>
-                  {topPromoters.length > 0 ? topPromoters.map(x => (
-                    <div key={x.agent.ccms} className="flex justify-between text-base mb-2 border-b border-emerald-100 pb-1">
-                      <span className="text-slate-700 font-semibold">{x.agent.name}</span><span className="text-emerald-600 font-bold">{Math.round(x.data.promoters)}</span>
-                    </div>
-                  )) : <div className="text-sm text-slate-500">None</div>}
-                </div>
-                <div className="bg-emerald-50 p-4 rounded-lg">
-                  <div className="text-sm font-extrabold text-emerald-900 uppercase mb-3">Top 3DR</div>
-                  {topResolvers.length > 0 ? topResolvers.map(x => (
-                    <div key={x.agent.ccms} className="flex justify-between text-base mb-2 border-b border-emerald-100 pb-1">
-                      <span className="text-slate-700 font-semibold">{x.agent.name}</span><span className="text-emerald-600 font-bold">{Number(x.data.resolve3d).toFixed(1)}%</span>
-                    </div>
-                  )) : <div className="text-sm text-slate-500">None</div>}
-                </div>
-              </div>
-            </div>
+        <div className="modal-outliers animate-slide-down">
+          <div className="modal-section-title is-neg"><span className="modal-badge"><Icon name="outliers" size={16} /></span> Negative outliers</div>
+          <div className="modal-outliers-grid is-offenders">
+            <ParetoColumn title="CSAT Detractors" data={topDetractors} colorObj={{ light: '#fecaca', dark: '#dc2626' }} valKey="detractors" labelFn={(x: any) => Math.round(x.data.detractors)} showSup={false} />
+            <ParetoColumn title="3DR Repeats" data={topRepeats} colorObj={{ light: '#fecaca', dark: '#dc2626' }} valKey="repeats3d" labelFn={(x: any) => Math.round(x.data.repeats3d)} showSup={false} />
+          </div>
+          <div className="modal-section-title is-pos"><span className="modal-badge"><Icon name="trends" size={16} /></span> Top performers</div>
+          <div className="modal-outliers-grid is-performers">
+            <ParetoColumn title="Clean CSAT (100%)" data={topPromoters} colorObj={{ light: '#a7f3d0', dark: '#059669' }} valKey="promoters" labelFn={(x: any) => Math.round(x.data.promoters)} showSup={false} />
+            <ParetoColumn title="Top 3DR" data={topResolvers} colorObj={{ light: '#a7f3d0', dark: '#059669' }} valKey="resolve3d" labelFn={(x: any) => `${Number(x.data.resolve3d).toFixed(1)}%`} showSup={false} />
           </div>
         </div>
       )}
@@ -306,7 +261,7 @@ const SupervisorModalContent = () => {
                  onClick={() => uiHandlers.setActiveSupAiTool('report')} 
                  className={`${AI_TOOL_BTN_BASE} ${uiState.activeSupAiTool === 'report' ? PILL_ON : AI_TOOL_BTN_OFF}`}
                >
-                 <span className="text-base">🤖</span> Sup Report
+                 <Icon name="sparkle" size={16} /> Sup Report
                </button>
 
 
@@ -314,7 +269,7 @@ const SupervisorModalContent = () => {
                  onClick={() => uiHandlers.setActiveSupAiTool('burnout')} 
                  className={`${AI_TOOL_BTN_BASE} ${uiState.activeSupAiTool === 'burnout' ? PILL_ON_DANGER : AI_TOOL_BTN_OFF}`}
                >
-                 <span className="text-base">🧠</span> Behavioral Scan
+                 <Icon name="pulse" size={16} /> Behavioral Scan
                </button>
              </div>
           </div>
@@ -323,7 +278,7 @@ const SupervisorModalContent = () => {
           <div className="w-full flex flex-col gap-6">
             {uiState.activeSupAiTool === null && (
               <div className="bg-white border border-slate-200 rounded-xl p-12 shadow-sm flex flex-col items-center justify-center text-center mt-2">
-                <span className="text-5xl mb-4">✨</span>
+                <span className="hub-empty-icon"><Icon name="sparkle" size={44} /></span>
                 <h3 className="text-2xl font-extrabold text-slate-800 mb-2">Supervisor Action Hub</h3>
                 <p className="text-slate-500 max-w-md">Select a tool from the toolbelt above to generate personalized coaching scripts, reports, or turnaround plans.</p>
               </div>
@@ -334,7 +289,7 @@ const SupervisorModalContent = () => {
               return (
                 <div className="bg-white border border-slate-200 rounded-xl p-8 shadow-sm">
                   <div className="mb-6 border-b border-slate-100 pb-4">
-                    <h3 className="text-xl font-extrabold flex items-center gap-2 mb-1 text-red-700"><span>🧠</span> Behavioral Scan Watchlist</h3>
+                    <h3 className="text-xl font-extrabold flex items-center gap-2 mb-1 text-red-700"><Icon name="pulse" size={22} /> Behavioral Scan Watchlist</h3>
                     <p className="text-sm text-slate-500 m-0">Agents flagged for extreme operational strain. Rank priority: AHT &gt; Net OCC &gt; DPC &gt; Hold.</p>
                   </div>
 
@@ -407,7 +362,7 @@ const SupervisorModalContent = () => {
             {uiState.activeSupAiTool === 'report' && (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-6 border-b border-slate-100">
-                  <h3 className="text-xl font-extrabold flex items-center gap-2 mb-1 text-slate-900"><span>🤖</span> AI Supervisor Report</h3>
+                  <h3 className="text-xl font-extrabold flex items-center gap-2 mb-1 text-slate-900"><Icon name="sparkle" size={22} /> AI Supervisor Report</h3>
                   <p className="text-sm text-slate-500 m-0">Data-driven insights connecting the dots for this team.</p>
                 </div>
                 <div className="report-body mt-0 p-6 text-[1.05rem]">
@@ -438,28 +393,26 @@ export const MainModal = React.memo(() => {
     <div className="modal-backdrop open" onClick={uiHandlers.closeModal}>
       <div className="main-modal" onClick={(e) => e.stopPropagation()}>
         <div className="main-modal-header">
-          <h2 className="m-0 text-xl font-bold text-slate-900">
+          <h2>
             {uiState.activeModal === 'askAi' ? 'Data Assistant' : 
              uiState.activeModal === 'supervisor' && uiState.selectedSupervisorObj ? `Supervisor Overview: ${uiState.selectedSupervisorObj.name}` : 'Details'}
           </h2>
-          <button className="close-btn" onClick={uiHandlers.closeModal}>✕ Close</button>
+          <button className="close-btn" onClick={uiHandlers.closeModal}><Icon name="cross" size={14} /> Close</button>
         </div>
         
         {uiState.activeModal === 'supervisor' && (
-          <div className="bg-slate-50 px-8 py-4 border-b border-slate-200 flex gap-2">
-            {[
-              { id: 'roster', label: '📋 Team Roster' },
-              { id: 'outliers', label: '⚠️ Outliers' },
-              { id: 'strategy', label: '⚡ AI Strategy Hub' }
-            ].map(tab => (
-              <button 
-                key={tab.id}
-                onClick={() => uiHandlers.setSupTab(tab.id)}
-                className={`${SUP_TAB_BTN_BASE} ${uiState.supTab === tab.id ? PILL_ON : SUP_TAB_BTN_OFF}`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="modal-tabs">
+            <Segmented
+              label="Supervisor view"
+              value={uiState.supTab}
+              options={[
+                { value: 'roster', label: <span className="modal-tab-label"><Icon name="roster" size={15} /> Team Roster</span> },
+                { value: 'outliers', label: <span className="modal-tab-label"><Icon name="outliers" size={15} /> Outliers</span> },
+                // The AI tab comes back by itself when AI_ENABLED is flipped (see aiSwitch.ts).
+                ...(AI_ENABLED ? [{ value: 'strategy', label: <span className="modal-tab-label"><Icon name="sparkle" size={15} /> AI Strategy Hub</span> }] : []),
+              ]}
+              onChange={(next) => uiHandlers.setSupTab(next)}
+            />
           </div>
         )}
 

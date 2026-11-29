@@ -1,8 +1,9 @@
 // batchImport.ts — S1(d) of the `useDashboardData` split (old recommendations.md at commit d34eb57).
-// Move-only extraction from hooks.ts: the batch row applier
-// (applyBatchImport), the import-preview confirmer (confirmImportPreview) and
-// the single-file preview router (processFile). Type-only `any` annotations
-// match the S1(a)/S1(b)/S1(e)/S1(c) precedent (see ./state.ts).
+// Move-only extraction from hooks.ts: the batch row applier (applyBatchImport).
+// The import-preview confirmer (confirmImportPreview) and the single-file
+// preview router (processFile) were deleted 2026-11-15 with the old import
+// wizard (code at commit bc9542e). Type-only `any` annotations match the
+// S1(a)/S1(b)/S1(e)/S1(c) precedent (see ./state.ts).
 // ⚠️ STANDING RULE — DO NOT FIX MAPPING BUGS IN THIS FILE. Row storage in
 // applyBatchImport (below) is correct and generic; mapping/alias fixes belong
 // in importPolicy.ts (FIELD_ALIASES), nowhere else.
@@ -15,27 +16,15 @@
 // unnecessary: uploadFlow receives these callbacks as injected parameters).
 
 import { useCallback } from 'react';
-import { applyAccountProfile, DEFAULT_DATE } from './config';
+import { DEFAULT_DATE } from './config';
 import { normalizeDate } from './helpers';
 import { collectFieldsWithData } from './emptyColumns';
-// S5: de-barrelled — direct module paths replace the ./import barrel.
-import { convertWorkbookToSheetsViaWorker } from './import/workbookLoader';
-import { selectSheetsWithDetails } from './import/sheetSelector';
-import { parseCsvFileText } from './import/csvParser';
-import { aggregateTransactions } from './import/aggregateTransactions';
-import { validateNormalizedRows } from './import/validation';
-import { mergeNormalizedRows } from './import/mergeData';
-import { normalizeCellValue, normalizeHeaderToField, resolveSheetDateOrder } from './import/schemaNormalizer';
-import { planSheetDate, readSheetDateSettings } from './import/sheetMonth';
-import { FIELD_ALIASES } from './import/importPolicy';
-import { detectFileType } from './import/fileTypeDetector';
-import { saveAccountProfile } from '../accountSetup/account-profile-storage';
 import { mergeDayRecord, keepKnown } from './dayRecord';
 import { createAgentIndex, findAgent, registerAgent } from './agentIndex';
 
 // ─── Batch Import Hook ─────────────────────────────────────────────────────
-// Everything the three callbacks need arrives as one object passed by
-// useDashboardData (state from ./state plus the open/close preview wrappers).
+// Everything applyBatchImport needs arrives as one object passed by
+// useDashboardData (state from ./state).
 // `any` on the values is deliberate and matches the S1(a) precedent: they
 // originate in `@ts-nocheck` land. Give them real types as a follow-up, not as
 // part of a move-only step.
@@ -44,8 +33,6 @@ export interface BatchImportDeps {
   supervisors: any;
   historicalData: any;
   batchImportSummary: any;
-  importPreview: any;
-  importAbortControllerRef: any;
   onImportColumnsScanRef: any;
   setAgents: (value: any) => void;
   setSupervisors: (value: any) => void;
@@ -55,18 +42,14 @@ export interface BatchImportDeps {
   setActiveTimeframe: (value: any) => void;
   setUploadStatus: (value: any) => void;
   scheduleStatusClear: (ms?: number) => void;
-  setBatchImportSummary: (value: any) => void;
-  openImportPreview: (payload: any) => void;
-  closeImportPreview: () => void;
 }
 
 export const useBatchImport = (deps: BatchImportDeps) => {
   const {
-    agents, supervisors, historicalData, batchImportSummary, importPreview,
-    importAbortControllerRef, onImportColumnsScanRef,
+    agents, supervisors, historicalData, batchImportSummary,
+    onImportColumnsScanRef,
     setAgents, setSupervisors, setHistoricalData, setHasUploadedData,
-    setSelectedDate, setActiveTimeframe, setUploadStatus, scheduleStatusClear, setBatchImportSummary,
-    openImportPreview, closeImportPreview,
+    setSelectedDate, setActiveTimeframe, setUploadStatus, scheduleStatusClear,
   } = deps;
 
   const applyBatchImport = useCallback(async (sourceSelection: any = null, explicitSummary: any = null) => {
@@ -177,284 +160,7 @@ export const useBatchImport = (deps: BatchImportDeps) => {
     scheduleStatusClear(5000);
   }, [agents, batchImportSummary, historicalData, onImportColumnsScanRef, setActiveTimeframe, setAgents, setHasUploadedData, setHistoricalData, setSelectedDate, setSupervisors, setUploadStatus, scheduleStatusClear, supervisors]);
 
-  const confirmImportPreview = useCallback(
-    async (config: any) => {
-      if (!importPreview?.sheets || !importPreview.sheets.length) {
-        closeImportPreview();
-        return;
-      }
-
-      setUploadStatus({ type: 'info', message: 'Applying imported sheets to dashboard...' });
-
-      try {
-        if (config?.accountProfile) {
-          saveAccountProfile(config.accountProfile);
-          applyAccountProfile(config.accountProfile);
-        }
-        const sheetConfigs = config?.sheetConfigs || {};
-        const allNormalizedRows = [];
-        const warnings = [];
-
-        // 1. Column mapping with user overrides & 2. aggregateTransactions for transaction-classified sheets
-        for (let sheetIdx = 0; sheetIdx < importPreview.sheets.length; sheetIdx += 1) {
-          const sheet = importPreview.sheets[sheetIdx];
-          const namespacedKey = sheet.workbookName ? `${sheet.workbookName}::${sheet.sheetName}` : null;
-          const sheetConfig =
-            (namespacedKey ? sheetConfigs[namespacedKey] : null) ||
-            sheetConfigs[sheet.sheetName] ||
-            sheetConfigs[sheetIdx];
-          const userMappings = sheetConfig?.columnMappings || {};
-          const headers = sheet.headerRow ?? [];
-          const rows = sheet.rows ?? [];
-
-          const mappedHeaders = [];
-          for (let colIdx = 0; colIdx < headers.length; colIdx += 1) {
-            const rawHeader = headers[colIdx];
-            const headerStr = String(rawHeader ?? '').trim();
-
-            let mappedField = undefined;
-            if (Object.prototype.hasOwnProperty.call(userMappings, headerStr)) {
-              mappedField = userMappings[headerStr];
-            } else if (Object.prototype.hasOwnProperty.call(userMappings, rawHeader)) {
-              mappedField = userMappings[rawHeader];
-            } else {
-              const sampleVals = rows
-                .slice(0, 50)
-                .map((r: any) => r?.[colIdx])
-                .filter((v: any) => v !== undefined && v !== null && String(v).trim() !== '');
-              mappedField = normalizeHeaderToField(headerStr, sampleVals, headers);
-            }
-
-            if (mappedField) {
-              mappedHeaders.push({ colIdx, mappedField });
-            }
-          }
-
-          // One sheet is read with one day/month order: the user's choice, else
-          // proven by the sheet's own dates (13/09 or 9/13), else day first.
-          const dateSettings = readSheetDateSettings(sheetConfig);
-          const dateOrder = resolveSheetDateOrder(
-            rows,
-            mappedHeaders.map((header: any) => ({ index: header.colIdx, mappedField: header.mappedField })),
-            dateSettings.dateOrder,
-          );
-          // A month-named sheet ("Sep") with no date column supplies the date.
-          const sheetDatePlan = planSheetDate(
-            sheet.sheetName,
-            sheet.workbookName || importPreview.fileName || 'Upload',
-            mappedHeaders.some((header: any) => FIELD_ALIASES[header.mappedField]?.kind === 'date'),
-            dateSettings.sheetYear,
-          );
-          if (sheetDatePlan.warning) warnings.push(sheetDatePlan.warning);
-          const rawMappedRows = [];
-          for (const rawRow of rows) {
-            const mappedRow: any = {};
-            for (let m = 0; m < mappedHeaders.length; m += 1) {
-              const { colIdx, mappedField } = mappedHeaders[m];
-              const val = rawRow?.[colIdx];
-              mappedRow[mappedField] = normalizeCellValue(val, mappedField, { dateOrder });
-            }
-
-            if (Object.keys(mappedRow).length > 0) {
-              if (sheetDatePlan.date) mappedRow.date = sheetDatePlan.date;
-              mappedRow.sourceFile = sheet.workbookName || importPreview.fileName || 'Upload';
-              mappedRow.sourceSheet = sheet.sheetName || 'CSV';
-              rawMappedRows.push(mappedRow);
-            }
-          }
-
-          // Pass user's SELECTED granularity (target.selectedGranularity) into aggregation
-          const selectedGranularity = sheetConfig?.granularity || 'aggregate';
-          const sheetRows =
-            selectedGranularity === 'transaction'
-              ? aggregateTransactions(rawMappedRows)
-              : rawMappedRows;
-
-          allNormalizedRows.push(...sheetRows);
-        }
-
-        // 3. validateNormalizedRows
-        const fileName = importPreview.fileName || 'Import';
-        const validated = validateNormalizedRows(allNormalizedRows, fileName);
-        warnings.push(...(validated.warnings || []));
-
-        if (!validated.rows.length) {
-          setUploadStatus({
-            type: 'error',
-            message: 'No valid rows found after validation. Please check column mappings.',
-          });
-          scheduleStatusClear(5000);
-          closeImportPreview();
-          return;
-        }
-
-        // 4. mergeNormalizedRows
-        const mergedRows = mergeNormalizedRows(validated.rows, {
-          onWarning: (w: any) => warnings.push(w),
-        });
-
-        const summary = {
-          files: new Set(importPreview.sheets.map((s: any) => s.workbookName || fileName)).size || 1,
-          sheets: importPreview.sheets.length,
-          rows: mergedRows,
-          warnings,
-          errors: [],
-          sources: importPreview.sheets.map((s: any) => ({
-            fileName: s.workbookName || fileName,
-            sheetName: s.sheetName,
-            rowCount: s.rowCount,
-          })),
-        };
-
-        // 5. applyBatchImport
-        setBatchImportSummary(summary);
-        await applyBatchImport(null, summary);
-        closeImportPreview();
-      } catch (error) {
-        console.error('Failed to confirm import preview:', error);
-        setUploadStatus({
-          type: 'error',
-          message: 'Failed to process and import the sheets.',
-        });
-        scheduleStatusClear(5000);
-      }
-    },
-    [applyBatchImport, closeImportPreview, importPreview, setBatchImportSummary, setUploadStatus, scheduleStatusClear]
-  );
-
-  const processFile = useCallback(
-    async (file: any) => {
-      if (!file) return;
-
-      const fileType = detectFileType(file.name);
-      console.log('[DEBUG 1b - processFile] File detected:', { name: file.name, size: file.size, detectedType: fileType });
-
-      if (fileType === 'xlsx' || fileType === 'xls' || fileType === 'xlsm') {
-        console.log('[DEBUG 1c - processFile] Routing Excel to import preview');
-        const controller = new AbortController();
-        importAbortControllerRef.current?.abort();
-        importAbortControllerRef.current = controller;
-
-        const cancelLoading = () => {
-          controller.abort();
-          setUploadStatus({
-            type: 'info',
-            message: 'Workbook loading cancelled.',
-            progress: 100,
-            cancelAction: null,
-          });
-          scheduleStatusClear(2000);
-        };
-
-        setUploadStatus({
-          type: 'info',
-          message: `Preparing ${file.name} for import preview...`,
-          progress: 0,
-          cancelAction: cancelLoading,
-        });
-
-        try {
-          // Parse in the worker (same contract as the multi-file path):
-          // XLSX.read + row materialization used to run on the renderer's main
-          // thread and could OOM the tab (crashed preview) on phones. Raw rows
-          // are still returned so the import preview can map them on confirm.
-          const { sheets, skippedSheets: rawSkipped } = await convertWorkbookToSheetsViaWorker(file, {
-            signal: controller.signal,
-            includeRawRowsForPreview: true,
-            onProgress: (progress: any) => {
-              setUploadStatus({
-                type: 'info',
-                message: progress.message || `Loading ${file.name}...`,
-                progress: typeof progress.percent === 'number' ? progress.percent : 0,
-                cancelAction: cancelLoading,
-              });
-            },
-          });
-          const { selectedSheets: filteredSheets, skippedSheets } = selectSheetsWithDetails(sheets);
-          const combinedSkipped = [
-            ...skippedSheets,
-            ...(rawSkipped || []).map((name: any) => ({
-              sheetName: name,
-              workbookName: file.name,
-              reason: 'Empty sheet or no data rows',
-            })),
-          ];
-
-          setUploadStatus(null);
-
-          if ((!filteredSheets || filteredSheets.length === 0) && combinedSkipped.length === 0) {
-            setUploadStatus({ type: 'error', message: 'No usable data sheets detected in the workbook.' });
-            scheduleStatusClear(5000);
-            return;
-          }
-
-          openImportPreview({
-            fileName: file.name,
-            sheets: filteredSheets || [],
-            skippedSheets: combinedSkipped,
-          });
-        } catch (error) {
-          if (error instanceof Error && error.name === 'AbortError') {
-            return;
-          }
-          console.error('Failed to parse workbook for preview:', error);
-          setUploadStatus({
-            type: 'error',
-            message: 'The workbook could not be processed. Please check the file format.',
-          });
-          scheduleStatusClear(5000);
-        } finally {
-          if (importAbortControllerRef.current?.signal === controller.signal) {
-            importAbortControllerRef.current = null;
-          }
-        }
-        return;
-      }
-
-      if (fileType === 'csv' || fileType === 'tsv' || fileType === 'txt') {
-        console.log('[DEBUG 1d - processFile] Routing to parseCsvFileText (CSV preview route)');
-        setUploadStatus({ type: 'info', message: `Preparing ${file.name} for import preview...` });
-        try {
-          const textTable = await parseCsvFileText(file);
-          const singleSheet = [
-            {
-              workbookName: file.name,
-              sheetName: file.name.replace(/\.[^/.]+$/, '') || 'CSV',
-              index: 0,
-              headerRow: textTable.headers,
-              rows: textTable.rows,
-              rowCount: textTable.rows.length,
-            },
-          ];
-
-          setUploadStatus(null);
-          openImportPreview({
-            fileName: file.name,
-            sheets: singleSheet,
-          });
-        } catch (error) {
-          console.error('Failed to parse CSV for preview:', error);
-          setUploadStatus({
-            type: 'error',
-            message: 'The file could not be processed. Please check the file format.',
-          });
-          scheduleStatusClear(5000);
-        }
-        return;
-      }
-
-      setUploadStatus({
-        type: 'error',
-        message: `Unsupported file format: ${file.name}. Please upload CSV, TSV, TXT, or Excel files.`,
-      });
-      scheduleStatusClear(5000);
-    },
-    [importAbortControllerRef, openImportPreview, setUploadStatus, scheduleStatusClear]
-  );
-
   return {
     applyBatchImport,
-    confirmImportPreview,
-    processFile,
   };
 };

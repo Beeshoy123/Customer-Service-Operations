@@ -219,9 +219,3 @@ export type SheetPreviewData = {
   columnMappings: DetectedColumnMapping[];
 };
 
-export type ImportPreviewState = {
-  isOpen: boolean;
-  fileName: string;
-  sheets: SheetPreviewData[];
-  skippedSheets?: (string | SkippedSheetInfo)[];
-};

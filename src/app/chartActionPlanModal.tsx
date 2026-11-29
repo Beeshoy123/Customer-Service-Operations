@@ -1,6 +1,7 @@
 import { useDashboard } from '../features/dashboard/hooks';
 import { METRIC_CONFIG } from '../features/dashboard/config';
 import { AiLoader, FormattedText, CopyReportButton } from '../components/shared';
+import { Icon } from '../features/dashboard/views/chrome/TabFrame';
 
 // Extracted from App.tsx (Phase 1 move-only refactor) — behavior must stay identical.
 
@@ -21,16 +22,16 @@ export const ChartActionPlanModal = () => {
       {aiTools.chartActionPlan && (
         <div className="modal-backdrop open" onClick={() => aiTools.setChartActionPlan(null)}>
           <div className="main-modal" onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center border-b border-slate-200 p-6 px-8">
-              <h2 className="m-0 text-red-600 flex items-center gap-2 text-xl">
-                <span>🎯</span> Targeted Action Plan ({(METRIC_CONFIG as Record<string, { label: string }>)[uiState.runChartMetric as string].label})
+            <div className="main-modal-header">
+              <h2 className="modal-title-row">
+                <Icon name="match" size={20} /> Targeted Action Plan ({(METRIC_CONFIG as Record<string, { label: string }>)[uiState.runChartMetric as string].label})
               </h2>
-              <button onClick={() => aiTools.setChartActionPlan(null)} className="bg-transparent border-none text-slate-500 cursor-pointer text-2xl">✕</button>
+              <button className="close-btn" onClick={() => aiTools.setChartActionPlan(null)}><Icon name="cross" size={14} /> Close</button>
             </div>
             <div className="p-8 whitespace-pre-wrap leading-relaxed text-slate-700 text-sm">
               <FormattedText text={aiTools.chartActionPlan} linkedEntities={uiState.linkedEntities} onEntityClick={uiHandlers.handleAiLinkClick} />
               <div className="mt-8 text-right">
-                <CopyReportButton text={aiTools.chartActionPlan} label="📋 Copy Action Plan" className="ai-btn inline-block w-auto" />
+                <CopyReportButton text={aiTools.chartActionPlan} label={<span className="copied-label"><Icon name="copy" size={14} /> Copy action plan</span>} className="ai-btn inline-block w-auto" />
               </div>
             </div>
           </div>

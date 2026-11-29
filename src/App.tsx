@@ -37,7 +37,6 @@ import { listAccountNames } from './features/accountSetup/account-profile-storag
 import { ErrorBoundary } from './app/errorBoundary';
 import { UploadStatus } from './app/uploadStatus';
 import { ChartActionPlanModal } from './app/chartActionPlanModal';
-import { DropZone } from './components/dropZone';
 import { FloorRosterTab } from './features/dashboard/views/tabs/FloorRosterTab';
 import { FloorOutliersTab } from './features/dashboard/views/tabs/FloorOutliersTab';
 import { FloorApprenticeTab } from './features/dashboard/views/tabs/FloorApprenticeTab';
@@ -62,7 +61,7 @@ var tailwind = typeof window !== 'undefined' ? window.tailwind : { config: {} };
 // FILE STRUCTURE:
 // NOTE: Extracted so far (see old recommendations.md at commit d34eb57):
 //   Phase 1 → src/app/* (ErrorBoundary, UploadStatus, ChartActionPlanModal)
-//             + src/components/dropZone.tsx
+//             (+ dropZone.tsx, deleted 2026-11-15 with the old import wizard)
 //   Phase 2 → src/styles/dashboard.css (DASHBOARD_STYLES moved out of TS into
 //             a real stylesheet, loaded once by main.tsx)
 //   Phase 3 → src/features/dashboard/views/tabs/* (8 floor tabs)

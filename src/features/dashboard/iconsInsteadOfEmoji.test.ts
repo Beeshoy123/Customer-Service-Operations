@@ -47,3 +47,17 @@ test('roster trend chip text: arrow icon for UP / DOWN / STABLE, none for OFF, w
   const off = renderToStaticMarkup(React.createElement(TrendChipText, { trend: calculateTrend({ isOff: true, vxs: 90 }, base) }));
   assert.ok(!off.includes('<svg') && off.includes('OFF'), 'OFF has no arrow');
 });
+
+test('Pareto column: bars scaled to the biggest value; the "Sup:" line can be hidden (supervisor modal)', async () => {
+  const { ParetoColumn } = await import('../../components/shared');
+  const data = [
+    { agent: { ccms: 'A', name: 'Ann', supervisor: 'Sup 01' }, data: { repeats3d: 36 } },
+    { agent: { ccms: 'B', name: 'Bo', supervisor: 'Sup 01' }, data: { repeats3d: 18 } },
+  ];
+  const props = { title: '3DR Repeats', data, colorObj: { light: '#fecaca', dark: '#dc2626' }, valKey: 'repeats3d', labelFn: (x: { data: { repeats3d: number } }) => x.data.repeats3d };
+  const withSup = renderToStaticMarkup(React.createElement(ParetoColumn, props));
+  const without = renderToStaticMarkup(React.createElement(ParetoColumn, { ...props, showSup: false }));
+  assert.ok(withSup.includes('Sup: Sup 01'), 'default keeps the Sup line');
+  assert.ok(!without.includes('Sup:'), 'showSup=false hides it');
+  assert.ok(without.includes('width:100%') && without.includes('width:50%'), 'bars are scaled to the biggest value');
+});

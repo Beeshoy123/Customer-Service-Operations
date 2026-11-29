@@ -9,10 +9,7 @@ import { monthLabel } from '../features/dashboard/helpers';
 
 // ─── Timeframe Selection Menu ──────────────────────────────────────
 // Class strings for the four timeframe buttons (S18: named, not inlined 4 times).
-const TIMEFRAME_BTN_BASE = 'flex-1 min-w-[70px] p-2 text-xs rounded-lg cursor-pointer transition-all';
-const TIMEFRAME_BTN_ON = 'bg-slate-700 shadow-sm font-bold text-white border border-slate-600';
-const TIMEFRAME_BTN_OFF = 'bg-slate-900/60 font-semibold text-slate-300 border border-slate-700 hover:bg-slate-800 hover:text-white';
-const timeframeBtnClass = (isActive: boolean) => `${TIMEFRAME_BTN_BASE} ${isActive ? TIMEFRAME_BTN_ON : TIMEFRAME_BTN_OFF}`;
+const timeframeBtnClass = (isActive: boolean) => `menu-seg-btn${isActive ? ' is-on' : ''}`;
 
 type TimeframeMenuProps = {
   activeTimeframe: string;
@@ -44,8 +41,8 @@ export const TimeframeMenu = ({
   closeMenu,
 }: TimeframeMenuProps) => (
   <>
-    <span className="block text-xs font-extrabold text-slate-300 uppercase mb-3 tracking-wide">Timeframe Filter</span>
-    <div className="flex gap-2 mb-4 flex-wrap">
+    <span className="menu-title">Timeframe Filter</span>
+    <div className="menu-seg">
       <button
         className={timeframeBtnClass(activeTimeframe === 'monthly')}
         onClick={() => { setActiveTimeframe('monthly'); }}
@@ -69,7 +66,7 @@ export const TimeframeMenu = ({
         <select
           value={selectedMonth || 'all'}
           onChange={(e) => { setSelectedMonth(e.target.value); closeMenu(); }}
-          className="w-full p-2.5 text-sm rounded-lg border border-slate-700 bg-slate-900 text-slate-100 outline-none focus:border-blue-500 focus:bg-slate-800 transition-all shadow-sm cursor-pointer"
+          className="menu-select"
           aria-label="Select month"
         >
           {loadedMonths.map((monthKey) => (
@@ -87,7 +84,7 @@ export const TimeframeMenu = ({
       <select
         value={selectedWeek}
         onChange={(e) => { setSelectedWeek(e.target.value); closeMenu(); }}
-        className="w-full p-2.5 text-sm rounded-lg border border-slate-700 bg-slate-900 text-slate-100 outline-none focus:border-blue-500 focus:bg-slate-800 transition-all shadow-sm cursor-pointer"
+        className="menu-select"
       >
         <option value="Week 1">Week 1 (May 1 - May 7)</option>
         <option value="Week 2">Week 2 (May 8 - May 14)</option>
@@ -102,7 +99,7 @@ export const TimeframeMenu = ({
         type="date"
         value={selectedDate}
         onChange={(e) => { setSelectedDate(e.target.value); setActiveTimeframe('daily'); closeMenu(); }}
-        className="w-full p-2.5 text-sm rounded-lg border border-slate-700 bg-slate-900 text-slate-100 outline-none focus:border-blue-500 focus:bg-slate-800 transition-all shadow-sm cursor-pointer"
+        className="menu-select"
       />
     )}
 
@@ -110,7 +107,7 @@ export const TimeframeMenu = ({
       <select
         value={selectedDow}
         onChange={(e) => { setSelectedDow(e.target.value); closeMenu(); }}
-        className="w-full p-2.5 text-sm rounded-lg border border-slate-700 bg-slate-900 text-slate-100 outline-none focus:border-blue-500 focus:bg-slate-800 transition-all shadow-sm cursor-pointer"
+        className="menu-select"
       >
         <option value="Sunday">Sunday</option>
         <option value="Monday">Monday</option>
@@ -133,16 +130,16 @@ type SettingsMenuProps = {
 
 export const SettingsMenu = ({ visibleCols, toggleCol }: SettingsMenuProps) => (
   <>
-    <span className="block text-xs font-extrabold text-slate-300 uppercase mb-3 tracking-wide">Toggle Metrics</span>
-    <div className="grid grid-cols-2 gap-x-4 gap-y-3 mb-4">
+    <span className="menu-title">Toggle Metrics</span>
+    <div className="menu-grid">
       {COL_DEFINITIONS.map((col) => (
-        <label key={col.key} className="flex items-center gap-2 text-sm font-semibold text-slate-200 cursor-pointer hover:text-white transition-colors" onClick={(e) => e.stopPropagation()}>
-          <input type="checkbox" checked={visibleCols[col.stateKey]} onChange={(e) => { e.stopPropagation(); toggleCol(col.stateKey); }} className="accent-blue-600 w-4 h-4 cursor-pointer" /> {col.label}
+        <label key={col.key} className="menu-check" onClick={(e) => e.stopPropagation()}>
+          <input type="checkbox" checked={visibleCols[col.stateKey]} onChange={(e) => { e.stopPropagation(); toggleCol(col.stateKey); }} /> {col.label}
         </label>
       ))}
     </div>
-    <label className="flex items-center gap-2 text-sm font-semibold text-slate-200 cursor-pointer border-t border-slate-700 pt-4 mt-2 hover:text-white transition-colors" onClick={(e) => e.stopPropagation()}>
-      <input type="checkbox" checked={visibleCols.trajectory} onChange={(e) => { e.stopPropagation(); toggleCol('trajectory'); }} className="accent-blue-600 w-4 h-4 cursor-pointer" /> Show Trend Text
+    <label className="menu-check is-sep" onClick={(e) => e.stopPropagation()}>
+      <input type="checkbox" checked={visibleCols.trajectory} onChange={(e) => { e.stopPropagation(); toggleCol('trajectory'); }} /> Show Trend Text
     </label>
   </>
 );

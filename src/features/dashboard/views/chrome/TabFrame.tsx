@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 // Shared building blocks for the redesigned tabs: line icons (no emoji), the standard tab
 // frame (icon + title on the left, controls on the right, content fills the rest), the
 // two-or-more way toggle and the empty state. Look only; no data or behaviour in here.
@@ -6,7 +7,7 @@ import React from 'react';
 export type IconName =
   | 'add' | 'calendar' | 'metrics' | 'exit' | 'search' | 'roster' | 'outliers' | 'repeat'
   | 'trends' | 'apprentice' | 'dow' | 'analysis' | 'match' | 'pulse' | 'copy' | 'check' | 'cross'
-  | 'arrowUp' | 'arrowDown' | 'minus' | 'refresh' | 'sparkle';
+  | 'arrowUp' | 'arrowDown' | 'minus' | 'refresh' | 'sparkle' | 'chevron';
 
 const PATHS: Record<IconName, React.ReactNode> = {
   add: (<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M12 11v6M9 14h6" /></>),
@@ -26,6 +27,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
   arrowUp: (<><path d="M7 17L17 7M9 7h8v8" /></>),
   arrowDown: (<><path d="M7 7l10 10M17 9v8H9" /></>),
   minus: (<><path d="M6 12h12" /></>),
+  chevron: (<><path d="M6 9l6 6 6-6" /></>),
   refresh: (<><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></>),
   sparkle: (<><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z" /></>),
   check: (<><path d="M5 12l5 5 9-10" /></>),
@@ -71,7 +73,7 @@ export const TabFrame = ({ icon, title, subtitle, controls, children }: TabFrame
 interface SegmentedProps<T extends string> {
   label: string;
   value: T;
-  options: ReadonlyArray<{ value: T; label: string }>;
+  options: ReadonlyArray<{ value: T; label: ReactNode }>;
   onChange: (next: T) => void;
 }
 
