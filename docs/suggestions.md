@@ -511,15 +511,17 @@ Run `node tools/make-fake-floor.mjs` (from the repo, after `npm install`). It wr
 
 ### Generated workbook fixtures: Q3 2026
 
-The 12 Q3 2026 test workbooks are generated locally by `tools/make-fake-quarter.py`; Excel files are ignored and are not committed. From the repository root, run `python tools/make-fake-quarter.py` (Python with `openpyxl` installed). It writes the 12 `_V2.xlsx` files into `test-data/fake-quarter/`, with 350 agents, 25 supervisors and 5 ACMs across daily weekday rows (92,400 data rows total, or 23,100 per workbook type). Names and reporting lines stay consistent across all sheets and months. VOC detractors are surveys minus promoters; Resolve contains the app-supported 2HR and 3DR percentages, not raw repeat-call counts.
+The 12 Q3 2026 test workbooks are generated locally by `tools/make-fake-quarter.py`; Excel files are ignored and are not committed. From the repository root, run `python tools/make-fake-quarter.py` (Python with `openpyxl` installed). It writes the 12 `_V3.xlsx` files into `test-data/fake-quarter/`, with 350 agents, 25 supervisors and 5 ACMs across daily weekday rows (92,400 data rows total, or 23,100 per workbook type). Names and reporting lines stay consistent across all sheets and months. VOC detractors are surveys minus promoters; Resolve contains the app-supported 2HR and 3DR percentages, not raw repeat-call counts.
 
 **Generated row totals (ran 2026-11-30):** calculated from the agent/day rows. C-Sat is promoters divided by surveys; AHT, 2HR and 3DR are call-weighted averages.
 
 | Month | Calls | Surveys | Promoters | Detractors | C-Sat | AHT (s) | 2HR | 3DR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Jul 2026 | 301,188 | 20,927 | 19,157 | 1,770 | 91.54% | 404.00 | 92.48% | 87.51% |
-| Aug 2026 | 277,917 | 19,442 | 17,905 | 1,537 | 92.09% | 400.16 | 92.79% | 87.89% |
-| Sep 2026 | 291,942 | 20,051 | 18,433 | 1,618 | 91.93% | 399.58 | 92.87% | 87.95% |
+| Jul 2026 | 301,191 | 21,829 | 20,159 | 1,670 | 92.35% | 403.95 | 93.94% | 87.71% |
+| Aug 2026 | 277,917 | 20,350 | 18,911 | 1,439 | 92.93% | 400.16 | 94.09% | 88.06% |
+| Sep 2026 | 291,941 | 20,974 | 19,485 | 1,489 | 92.90% | 399.37 | 94.14% | 88.15% |
+
+**Agent-level target shares (ran):** 2HR >= 92: 72.6%, 76.6%, 74.6% for Jul-Sep; C-Sat >= 88: 72.6%, 79.4%, 76.0%. Twelve agents improve and twelve decline steadily across 2HR, AHT and C-Sat; each has at least a 5-point 2HR change from July to September. Agents whose monthly call-weighted 2HR average is at the 99.8% ceiling: 1, 1, 0 by month.
 
 This agent/day test set is separate from the richer `make-fake-floor.mjs` data above. It does not add Sales, Absenteeism, AUX or floor/month storage, so Step 8 remains open. The table reports the generator's row-based totals; it is not a new app-import audit.
 

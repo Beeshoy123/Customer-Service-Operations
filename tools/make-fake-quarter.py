@@ -14,6 +14,9 @@ from openpyxl import Workbook
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = ROOT / "test-data" / "fake-quarter"
 SEED = 20261130
+TREND_AGENT_COUNT = 12
+# These fixed-seed profiles reverse sampled C-Sat direction with a smaller trend.
+CSAT_REVERSAL_AGENTS = {"FAKE-AGENT-0063", "FAKE-AGENT-0118"}
 
 FIRST_NAMES = """
 Amina Liora Celine Noura Dalia Soraya Talia Mira Renata Imani Selene Noemi
@@ -151,20 +154,44 @@ def make_profiles(agent_ids: list[str], tiers: dict[str, str]) -> dict[str, dict
             profile_rng.gauss(0, 0.07) + change
             for change in (-0.05, 0.02, 0.03)
         ]
-        if agent_id == "FAKE-AGENT-0001":
-            trend = (-0.55, 0.0, 0.55)
-        elif agent_id == "FAKE-AGENT-0002":
-            trend = (0.55, 0.0, -0.55)
-        else:
-            trend = (0.0, 0.0, 0.0)
 
         profiles[agent_id] = {
             "base": TIER_SCORE[tiers[agent_id]],
             "biases": biases,
             "monthly_noise": monthly_noise,
-            "trend": trend,
+            "trend": (0.0, 0.0, 0.0),
+            "resolve2_trend": (0.0, 0.0, 0.0),
+            "csat_trend": (0.0, 0.0, 0.0),
+            "aht_trend": (0, 0, 0),
             "survey_rate": profile_rng.uniform(0.055, 0.085),
         }
+
+    trend_candidates = [
+        agent_id
+        for agent_id in sorted(agent_ids)
+        if tiers[agent_id] == "middle"
+        and abs(profiles[agent_id]["biases"]["csat"]) <= 0.3
+        and agent_id not in CSAT_REVERSAL_AGENTS
+    ]
+    if len(trend_candidates) < TREND_AGENT_COUNT * 2:
+        raise ValueError("Not enough middle-tier agents for the trend profiles.")
+
+    for agent_id in trend_candidates[:TREND_AGENT_COUNT]:
+        profiles[agent_id].update(
+            trend=(-0.35, 0.0, 0.35),
+            resolve2_trend=(-2.8, 0.0, 2.8),
+            csat_trend=(-5.0, 0.0, 5.0),
+            aht_trend=(18, 0, -18),
+            survey_rate=0.12,
+        )
+    for agent_id in trend_candidates[TREND_AGENT_COUNT : TREND_AGENT_COUNT * 2]:
+        profiles[agent_id].update(
+            trend=(0.35, 0.0, -0.35),
+            resolve2_trend=(2.8, 0.0, -2.8),
+            csat_trend=(5.0, 0.0, -5.0),
+            aht_trend=(-18, 0, 18),
+            survey_rate=0.12,
+        )
     return profiles
 
 
@@ -193,15 +220,36 @@ def make_metrics(
                     return common + profile["biases"][metric] + rng.gauss(0, 0.13)
 
                 calls = int(clamp(round(36 + 6.2 * skill("volume") + rng.gauss(0, 3.8)), 8, 75))
-                aht = int(clamp(round(425 - 54 * skill("aht") + rng.gauss(0, 18)), 210, 900))
-                csat = clamp(90 + 5.3 * skill("csat") + rng.gauss(0, 1.8), 60, 99.5) / 100
+                aht = int(clamp(
+                    round(
+                        425
+                        - 54 * skill("aht")
+                        + rng.gauss(0, 18)
+                        + profile["aht_trend"][month_index]
+                    ),
+                    210,
+                    900,
+                ))
+                csat = clamp(
+                    91
+                    + 5.3 * skill("csat")
+                    + rng.gauss(0, 1.8)
+                    + profile["csat_trend"][month_index],
+                    60,
+                    99.5,
+                ) / 100
                 survey_rate = clamp(
                     profile["survey_rate"] + rng.gauss(0, 0.004), 0.035, 0.12
                 )
                 surveys = binomial(rng, calls, survey_rate)
                 promoters = binomial(rng, surveys, csat)
                 resolve2 = clamp(
-                    91 + 5.7 * skill("resolve2") + rng.gauss(0, 1.8), 42, 99.8
+                    93.1
+                    + 2.4 * skill("resolve2")
+                    + rng.gauss(0, 1.8)
+                    + profile["resolve2_trend"][month_index],
+                    42,
+                    99.8,
                 )
                 resolve3 = clamp(
                     86 + 6.0 * skill("resolve3") + rng.gauss(0, 1.8),
@@ -225,7 +273,7 @@ def save_deterministic(workbook: Workbook, output_path: Path) -> None:
     workbook.properties.title = output_path.stem
     workbook.properties.subject = "Q3 2026 dashboard test data"
     workbook.properties.description = "Generated synthetic data; no real individuals."
-    workbook.properties.keywords = "synthetic, dashboard, V2"
+    workbook.properties.keywords = "synthetic, dashboard, V3"
     workbook.properties.created = datetime(2026, 11, 30)
     workbook.properties.modified = datetime(2026, 11, 30)
     workbook.save(output_path)
@@ -320,7 +368,7 @@ def make_workbook(
             monthly_total["resolve2_x_calls"] += row_metrics["2Hr Resolution Rate"] * calls
             monthly_total["resolve3_x_calls"] += row_metrics["3 Day Resolution Rate"] * calls
 
-    output_path = OUTPUT_DIR / f"{kind}_2026-{month:02d}_V2.xlsx"
+    output_path = OUTPUT_DIR / f"{kind}_2026-{month:02d}_V3.xlsx"
     save_deterministic(workbook, output_path)
     workbook.close()
     return output_path, monthly_total
