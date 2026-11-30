@@ -7,6 +7,8 @@ import { AI_ENABLED, AI_UNDER_CONSTRUCTION_TEXT } from './aiSwitch';
 import { executeAiAction } from './hooks';
 
 const SRC = fileURLToPath(new URL('../..', import.meta.url));
+const relativePath = (file: string): string =>
+  path.relative(SRC, file).replace(/\\/g, '/');
 
 const sourceFiles = (dir: string): string[] =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -54,7 +56,7 @@ describe('AI is frozen: nothing is sent to any AI model (under construction)', (
     const offenders: string[] = [];
     for (const file of sourceFiles(SRC)) {
       codeLines(file).forEach((line) => {
-        if (NETWORK.test(line)) offenders.push(path.relative(SRC, file));
+        if (NETWORK.test(line)) offenders.push(relativePath(file));
       });
     }
     assert.deepEqual([...new Set(offenders)], ['features/dashboard/hooks.ts']);
@@ -70,6 +72,6 @@ describe('AI is frozen: nothing is sent to any AI model (under construction)', (
   it('no AI provider address appears anywhere except hooks.ts', () => {
     const PROVIDERS = /api\.anthropic\.com|googleapis\.com|generativelanguage|api\.openai\.com/;
     const files = sourceFiles(SRC).filter((f) => codeLines(f).some((l) => PROVIDERS.test(l)));
-    assert.deepEqual(files.map((f) => path.relative(SRC, f)), ['features/dashboard/hooks.ts']);
+    assert.deepEqual(files.map(relativePath), ['features/dashboard/hooks.ts']);
   });
 });
