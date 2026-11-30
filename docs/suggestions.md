@@ -509,19 +509,19 @@ Run `node tools/make-fake-floor.mjs` (from the repo, after `npm install`). It wr
 
 `answer_key_agent_month.csv` and `answer_key_floor_month.csv` hold the true totals. Steps 1–3 and 8 should compare the app's numbers against them. `README.txt` in the output folder lists the built-in traps (supervisor change on Aug 15, overlapping re-export, mixed date formats, blank survey cells, training days with zero calls, pivot export, junk rows). Do not commit the generated files; commit changes to the script instead.
 
-### Imported workbook fixtures: Q3 2026
+### Generated workbook fixtures: Q3 2026
 
-`test-data/fake-quarter/` contains 12 fake Excel workbooks: one VOC, call-details, resolve and distribution workbook for each month, July–September 2026. They cover 350 fake agents, 25 supervisors and 5 ACMs, using daily weekday rows (92,400 source rows total). The VOC files contain survey and promoter counts; detractors are surveys minus promoters, as the app derives them. Resolve files use the app-supported percentages for 2HR and 3DR, not raw repeat-call counts.
+The 12 Q3 2026 test workbooks are generated locally by `tools/make-fake-quarter.py`; Excel files are ignored and are not committed. From the repository root, run `python tools/make-fake-quarter.py` (Python with `openpyxl` installed). It writes the 12 `_V2.xlsx` files into `test-data/fake-quarter/`, with 350 agents, 25 supervisors and 5 ACMs across daily weekday rows (92,400 data rows total, or 23,100 per workbook type). Names and reporting lines stay consistent across all sheets and months. VOC detractors are surveys minus promoters; Resolve contains the app-supported 2HR and 3DR percentages, not raw repeat-call counts.
 
-**Audit (ran 2026-11-30):** independently summed the workbook data, then ran the app's actual mapping, merge, day-record and team-rollup functions. All three months matched for calls, surveys, promoters, detractors, C-Sat, AHT, 2HR and 3DR.
+**Generated row totals (ran 2026-11-30):** calculated from the agent/day rows. C-Sat is promoters divided by surveys; AHT, 2HR and 3DR are call-weighted averages.
 
 | Month | Calls | Surveys | Promoters | Detractors | C-Sat | AHT (s) | 2HR | 3DR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Jul 2026 | 338,053 | 20,125 | 18,274 | 1,851 | 90.80% | 389.84 | 96.43% | 90.48% |
-| Aug 2026 | 308,697 | 18,375 | 16,680 | 1,695 | 90.78% | 389.97 | 96.43% | 90.48% |
-| Sep 2026 | 323,426 | 19,250 | 17,466 | 1,784 | 90.73% | 390.09 | 96.43% | 90.48% |
+| Jul 2026 | 301,188 | 20,927 | 19,157 | 1,770 | 91.54% | 404.00 | 92.48% | 87.51% |
+| Aug 2026 | 277,917 | 19,442 | 17,905 | 1,537 | 92.09% | 400.16 | 92.79% | 87.89% |
+| Sep 2026 | 291,942 | 20,051 | 18,433 | 1,618 | 91.93% | 399.58 | 92.87% | 87.95% |
 
-This agent/day test set is separate from the richer `make-fake-floor.mjs` data above. It does not add Sales, Absenteeism, AUX or floor/month storage, so Step 8 remains open.
+This agent/day test set is separate from the richer `make-fake-floor.mjs` data above. It does not add Sales, Absenteeism, AUX or floor/month storage, so Step 8 remains open. The table reports the generator's row-based totals; it is not a new app-import audit.
 
 ---
 
@@ -533,5 +533,5 @@ This agent/day test set is separate from the richer `make-fake-floor.mjs` data a
 - 2026-11-08: the old `recommendations.md` was checked item by item against the code (greps, file listings, `tsc`, tests). Done items were dropped; open items were merged above. Counts marked "old audit" were not rechecked.
 - 2026-11-30: X9 reproduced before the fix, then `tools/e2e_repeated_offenders.py` passed 25/25; all 7 sidebar views opened without browser errors, and the 31 dashboard fields read by consumers were present in the hook return.
 - 2026-11-30 quality checks: `npx tsc -b` and `npm run build` passed; `npm run lint` passed with warnings. `npm test` had 414 passing and 2 failing tests: both failures are in `aiSwitch.test.ts`, where Windows backslashes are compared with a slash-only expected path. The other 412 tests passed when that unrelated test file was excluded.
-- 2026-11-30: independently audited the 12 fake Q3 workbooks against the app's mapping and rollups; all listed monthly totals match (see table above).
+- 2026-11-30: regenerated the Q3 workbooks from the deterministic script and independently recomputed the listed totals from saved agent/day rows. No app-import audit was run for V2.
 - Not yet checked: real 300K-row timing in the browser, and the overwrite behaviour across two real uploads. Both are planned for steps 1–2.
