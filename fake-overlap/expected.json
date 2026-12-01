@@ -1,0 +1,15 @@
+{
+ "aOnly": 0,
+ "both": 0,
+ "bOnly": 0,
+ "callsUnion": 5512500,
+ "surveysA": 525000,
+ "promotersA": 250000,
+ "handoffsB": 225000,
+ "handoffsBoth": 0,
+ "agentDays": 225000,
+ "rowsA": 150000,
+ "rowsB": 150000,
+ "callsAOnlyIfBErasedA": null,
+ "callsA": 3675000
+}
